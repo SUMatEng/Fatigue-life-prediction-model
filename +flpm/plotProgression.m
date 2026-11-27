@@ -11,7 +11,8 @@ function fig = plotProgression(out, varargin)
 %   crack is the disc of its sqrt(area), radius sqrt(area/pi), seen along
 %   the load axis (axial offsets are not shown). Outlines show the cracks at
 %   the selected moments, light to dark in time; the last of them is
-%   filled, with the crack of largest dK in red. Defects in other planes
+%   filled: the crack of largest dK in red, other cracks that have grown
+%   in blue, dormant defects in grey. Defects in other planes
 %   along the load axis (axial distance from the red crack above the sum
 %   of the radii, so no link-up with it) are dotted. Discs cut by the surface
 %   are clipped at depth 0. By default the moments cover the interaction
@@ -142,10 +143,17 @@ for i = find(other).'
     [x, y] = disc(last, i, th);
     plot(ax, x, y, ':', 'Color', [0.6 0.6 0.6], 'LineWidth', 0.8);
 end
-% filled state of the defects in the plane of the governing crack
+% filled state of the defects in the plane of the governing crack:
+% red the governing crack, blue cracks that have grown, grey dormant
+% defects (dK below the onset threshold, or arrested at once)
+a0 = F(1);
+[tf, loc] = ismember(last.id, a0.id);
+grown = ~tf;
+grown(tf) = last.size(tf) > 1.0001 * a0.size(loc(tf));
 for i = find(~other).'
     [x, y] = disc(last, i, th);
-    col = [0.55 0.65 0.8];
+    col = [0.8 0.8 0.8];
+    if grown(i), col = [0.45 0.6 0.85]; end
     if i == kk, col = [0.85 0.2 0.15]; end
     patch(ax, x, y, col, 'EdgeColor', 'none', 'FaceAlpha', 0.45);
 end
@@ -161,7 +169,7 @@ end
 yline(ax, 0, 'k-', 'LineWidth', 1.5);
 text(ax, win(1), 0, ' free surface', 'VerticalAlignment', 'bottom', 'FontSize', 8);
 if any(other)
-    text(ax, win(2), win(4), 'dotted: other planes ', 'HorizontalAlignment', 'right', ...
+    text(ax, win(2), win(4), 'grey: dormant   dotted: other planes ', 'HorizontalAlignment', 'right', ...
         'VerticalAlignment', 'bottom', 'FontSize', 8, 'Color', [0.4 0.4 0.4]);
 end
 set(ax, 'YDir', 'reverse');
