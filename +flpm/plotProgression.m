@@ -139,23 +139,23 @@ last = F(sel(end));
 % dotted, without fill
 r = last.size / sqrt(pi);
 other = abs(last.axial - last.axial(kk)) > r + r(kk);
-for i = find(other).'
-    [x, y] = disc(last, i, th);
-    plot(ax, x, y, ':', 'Color', [0.6 0.6 0.6], 'LineWidth', 0.8);
-end
-% filled state of the defects in the plane of the governing crack:
-% red the governing crack, blue cracks that have grown, grey dormant
-% defects (dK below the onset threshold, or arrested at once)
+% fill: red the governing crack, blue cracks that have grown, grey
+% dormant defects (dK below the onset threshold, or arrested at once);
+% defects in other planes are paler, with a dotted edge
 a0 = F(1);
 [tf, loc] = ismember(last.id, a0.id);
 grown = ~tf;
 grown(tf) = last.size(tf) > 1.0001 * a0.size(loc(tf));
-for i = find(~other).'
+for i = 1:numel(last.size)
     [x, y] = disc(last, i, th);
-    col = [0.8 0.8 0.8];
+    col = [0.75 0.75 0.75];
     if grown(i), col = [0.45 0.6 0.85]; end
     if i == kk, col = [0.85 0.2 0.15]; end
-    patch(ax, x, y, col, 'EdgeColor', 'none', 'FaceAlpha', 0.45);
+    if other(i)
+        patch(ax, x, y, col, 'EdgeColor', [0.55 0.55 0.55], 'LineStyle', ':', 'FaceAlpha', 0.2);
+    else
+        patch(ax, x, y, col, 'EdgeColor', 'none', 'FaceAlpha', 0.5);
+    end
 end
 % outlines of the selected moments (in-plane defects only)
 keep = last.id(~other);
@@ -169,7 +169,7 @@ end
 yline(ax, 0, 'k-', 'LineWidth', 1.5);
 text(ax, win(1), 0, ' free surface', 'VerticalAlignment', 'bottom', 'FontSize', 8);
 if any(other)
-    text(ax, win(2), win(4), 'grey: dormant   dotted: other planes ', 'HorizontalAlignment', 'right', ...
+    text(ax, win(2), win(4), 'grey: dormant, blue: growing, dotted: other planes ', 'HorizontalAlignment', 'right', ...
         'VerticalAlignment', 'bottom', 'FontSize', 8, 'Color', [0.4 0.4 0.4]);
 end
 set(ax, 'YDir', 'reverse');
