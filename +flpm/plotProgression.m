@@ -168,10 +168,10 @@ for j = 1:numel(sel)
 end
 yline(ax, 0, 'k-', 'LineWidth', 1.5);
 text(ax, win(1), 0, ' free surface', 'VerticalAlignment', 'bottom', 'FontSize', 8);
-if any(other)
-    text(ax, win(2), win(4), 'grey: dormant, blue: growing, dotted: other planes ', 'HorizontalAlignment', 'right', ...
-        'VerticalAlignment', 'bottom', 'FontSize', 8, 'Color', [0.4 0.4 0.4]);
-end
+lbl = 'grey: dormant, blue: growing ';
+if any(other), lbl = [lbl ', dotted: other planes ']; end
+text(ax, win(2), win(4), lbl, 'HorizontalAlignment', 'right', ...
+    'VerticalAlignment', 'bottom', 'FontSize', 8, 'Color', [0.4 0.4 0.4]);
 set(ax, 'YDir', 'reverse');
 axis(ax, 'equal');
 xlim(ax, win(1:2)); ylim(ax, [min(win(3), -0.04 * diff(win(3:4))) win(4)]);
