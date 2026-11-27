@@ -11,7 +11,9 @@ function fig = plotProgression(out, varargin)
 %   crack is the disc of its sqrt(area), radius sqrt(area/pi), seen along
 %   the load axis (axial offsets are not shown). Outlines show the cracks at
 %   the selected moments, light to dark in time; the last of them is
-%   filled, with the crack of largest dK in red. Discs cut by the surface
+%   filled, with the crack of largest dK in red. Defects in other planes
+%   along the load axis (axial distance from the red crack above the sum
+%   of the radii, so no link-up with it) are dotted. Discs cut by the surface
 %   are clipped at depth 0. By default the moments cover the interaction
 %   stage: until the largest crack is 4 times its initial size, or up to
 %   the first link-up if that is later; the long-crack stage that follows
@@ -30,6 +32,9 @@ function fig = plotProgression(out, varargin)
 %                of them in the interaction stage), the left panel at that
 %                moment and the right panel up to its cycles
 %     'MaxImages' images in the GIF                                    [60]
+%     'MaxSize'  stop the GIF once the largest sqrt(area) exceeds this
+%                (mm), e.g. about the specimen radius, since the
+%                half-space has no specimen boundary                   [Inf]
 %     'Delay'    seconds per GIF image                                [0.15]
 %     'Visible'  figure visibility, 'on' or 'off'                       ['on']
 %
@@ -42,6 +47,7 @@ ip.addParameter('Window', []);
 ip.addParameter('Animate', '');
 ip.addParameter('Delay', 0.15);
 ip.addParameter('MaxImages', 60);
+ip.addParameter('MaxSize', Inf);
 ip.addParameter('Visible', 'on');
 ip.parse(varargin{:});
 o = ip.Results;
@@ -95,10 +101,12 @@ drawCurve(ax2, out, F, sel, link, cmap, numel(F));
 title(t, sprintf('\\Delta\\sigma = %.0f MPa: %s', out.stress, outcome(out)));
 
 if ~isempty(o.Animate)
+    nA = find(am <= o.MaxSize, 1, 'last');     % last snapshot to animate
+    nA = max(nA, stage);
     late = min(10, floor(o.MaxImages / 4));
     early = round(linspace(1, stage, min(stage, o.MaxImages - late)));
-    for j = unique([early, round(linspace(stage, n, late + 1))])
-        drawPlane(ax1, F, unique([1 j]), [0.75 0.82 0.95; 0.1 0.25 0.55], win);
+    for j = unique([early, round(linspace(stage, nA, late + 1))])
+        drawPlane(ax1, F, unique([1 j]), [0.75 0.82 0.95; 0.1 0.25 0.55], follow(win, F(j)));
         drawCurve(ax2, out, F, j, link(link <= j), [0.85 0.2 0.15], j);
         title(t, sprintf('\\Delta\\sigma = %.0f MPa,  N = %s cycles,  %d cracks', ...
             out.stress, groupedInt(F(j).N), numel(F(j).id)));
@@ -109,7 +117,7 @@ if ~isempty(o.Animate)
             imwrite(A, map, o.Animate, 'gif', 'LoopCount', Inf, 'DelayTime', o.Delay);
         else
             imwrite(A, map, o.Animate, 'gif', 'WriteMode', 'append', ...
-                'DelayTime', o.Delay * (1 + 14 * (j == n)));
+                'DelayTime', o.Delay * (1 + 14 * (j == nA)));
         end
     end
     % leave the static figure in place
@@ -124,30 +132,52 @@ function drawPlane(ax, F, sel, cmap, win)
 cla(ax); hold(ax, 'on');
 th = linspace(0, 2*pi, 90);
 last = F(sel(end));
-% filled last state
 [~, kk] = max(last.dK);
-for i = 1:numel(last.size)
+% defects in other planes: their axial distance from the governing crack
+% exceeds the sum of the radii, so they cannot link up with it; drawn
+% dotted, without fill
+r = last.size / sqrt(pi);
+other = abs(last.axial - last.axial(kk)) > r + r(kk);
+for i = find(other).'
+    [x, y] = disc(last, i, th);
+    plot(ax, x, y, ':', 'Color', [0.6 0.6 0.6], 'LineWidth', 0.8);
+end
+% filled state of the defects in the plane of the governing crack
+for i = find(~other).'
     [x, y] = disc(last, i, th);
     col = [0.55 0.65 0.8];
     if i == kk, col = [0.85 0.2 0.15]; end
     patch(ax, x, y, col, 'EdgeColor', 'none', 'FaceAlpha', 0.45);
 end
-% outlines of the selected moments
+% outlines of the selected moments (in-plane defects only)
+keep = last.id(~other);
 for j = 1:numel(sel)
     f = F(sel(j));
-    for i = 1:numel(f.size)
+    for i = find(ismember(f.id, keep) | ~ismember(f.id, last.id)).'
         [x, y] = disc(f, i, th);
         plot(ax, x, y, '-', 'Color', cmap(j, :), 'LineWidth', 1);
     end
 end
 yline(ax, 0, 'k-', 'LineWidth', 1.5);
 text(ax, win(1), 0, ' free surface', 'VerticalAlignment', 'bottom', 'FontSize', 8);
+if any(other)
+    text(ax, win(2), win(4), 'dotted: other planes ', 'HorizontalAlignment', 'right', ...
+        'VerticalAlignment', 'bottom', 'FontSize', 8, 'Color', [0.4 0.4 0.4]);
+end
 set(ax, 'YDir', 'reverse');
 axis(ax, 'equal');
 xlim(ax, win(1:2)); ylim(ax, [min(win(3), -0.04 * diff(win(3:4))) win(4)]);
 xlabel(ax, 'position along the surface (mm)');
 ylabel(ax, 'depth below the surface (mm)');
 box(ax, 'on'); hold(ax, 'off');
+end
+
+function w = follow(win, f)
+% enlarge the window so that the governing crack of snapshot f stays in view
+[~, k] = max(f.dK);
+R = 1.15 * f.size(k) / sqrt(pi);
+w = [min(win(1), f.position(k) - R), max(win(2), f.position(k) + R), ...
+     win(3), max(win(4), f.depth(k) + R)];
 end
 
 function [x, y] = disc(f, i, th)
