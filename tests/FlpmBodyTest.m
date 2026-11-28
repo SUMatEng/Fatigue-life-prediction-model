@@ -62,15 +62,21 @@ classdef FlpmBodyTest < matlab.unittest.TestCase
         end
 
         function netSectionEndsTheLife(tc)
-            % a thin bar fails by net section before K_IC, with a crack
-            % smaller than the section
+            % a thin bar fails with a crack smaller than the section and
+            % earlier than the half-space: by K_IC with the finite-section
+            % correction, by net section if the flow stress is low
             B = flpm.body('roundBar', 'Diameter', 1.2);
             d = flpm.defectSet(0.08, 0.12, 0);
             r = flpm.fatigueLife(500, d, tc.mat, flpm.options('Body', B));
-            tc.verifyEqual(r.status, 'netSection');
+            tc.verifyTrue(any(strcmp(r.status, {'Kc', 'netSection'})));
             tc.verifyLessThan(max(r.final.size)^2, B.sectionArea);
             h = flpm.fatigueLife(500, d, tc.mat);
             tc.verifyLessThan(r.N, h.N);
+            soft = tc.mat;
+            soft.sigma0 = 620;
+            r = flpm.fatigueLife(500, d, soft, flpm.options('Body', B));
+            tc.verifyEqual(r.status, 'netSection');
+            tc.verifyLessThan(max(r.final.size)^2, B.sectionArea);
         end
 
         function weakestLinkUsesTheBody(tc)
