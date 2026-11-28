@@ -48,8 +48,8 @@ function P = fatigueLimit(material, varargin)
 %     'UseParallel'     use an open parallel pool                      [true]
 %
 %   Run time: 'full' solves the strength of every simulated bar with all
-%   its defects interacting, from seconds to about half a minute per bar
-%   with 1000-2000 defects; open a pool (parpool) first. 'fast' tabulates
+%   its defects interacting, about 10 to 30 s per bar (mostly the growth of
+%   the cracks above the limit, hardly the number of defects); open a pool (parpool) first. 'fast' tabulates
 %   the strength of a single defect once (about 3 minutes without a pool)
 %   and is then instantaneous.
 %
@@ -169,6 +169,7 @@ else
                     nnz(~ok), height(T));
             end
             q = quantile(T.stress(ok), p);
+            q(p == 0.5) = median(T.stress(ok));     % the sample median, whatever quantile's method
             share = zeros(numel(pops), 1); med = NaN(numel(pops), 1);
             for j = 1:numel(pops)
                 in = ok & T.killerPopulation == j;
