@@ -42,7 +42,9 @@ function W = weakestLink(pops, mat, varargin)
 %                      defect centre                                  [1]
 %     'Map'            flpm.arrestMap(...) to reuse (a cell, one per
 %                      threshold node, if mat.dKth_cov > 0); built if absent
-%     'Options'        flpm.options(...)
+%     'Options'        flpm.options(...); with 'Body' (flpm.body) the
+%                      surface length, axial length and stress field
+%                      default to those of the body
 %     'NumQuad'        quadrature points [size depth position axial]
 %                                                       [200 80 16 16]
 %     'Stress'         stresses (MPa) at which to report Pf; default the
@@ -71,11 +73,18 @@ ip.addParameter('NumQuad', [200 80 16 16]);
 ip.addParameter('Stress', []);
 ip.parse(varargin{:});
 o = ip.Results;
+opts = o.Options;
+if isempty(opts), opts = flpm.options(); end
+if isfield(opts, 'Body') && ~isempty(opts.Body)
+    % 3D body: its surface, gauge length and stress field are the defaults
+    if isempty(o.SurfaceLength), o.SurfaceLength = opts.Body.surfaceLength; end
+    if o.AxialLength == 0, o.AxialLength = opts.Body.gaugeLength; end
+    if isempty(o.StressField), o.StressField = opts.Body.stressField; end
+    opts.Body.stressField = [];    % the arrest map is that of a defect at unit stress
+end
 if isempty(o.SurfaceLength)
     error('flpm:weakestLink:length', '''SurfaceLength'' (mm) is required.');
 end
-opts = o.Options;
-if isempty(opts), opts = flpm.options(); end
 if isstruct(pops), pops = num2cell(pops); end
 L = o.SurfaceLength; Lz = o.AxialLength;
 nq = o.NumQuad;

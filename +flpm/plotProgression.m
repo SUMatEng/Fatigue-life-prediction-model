@@ -252,6 +252,7 @@ end
 function s = outcome(out)
 switch out.status
     case 'Kc',       s = sprintf('failure (K_{max} = K_{IC}) at N = %.3g', out.N);
+    case 'netSection', s = sprintf('failure (net section) at N = %.3g', out.N);
     case 'arrest',   s = 'all cracks arrested (run-out)';
     case 'noGrowth', s = 'no crack grows';
     otherwise,       s = 'run-out';

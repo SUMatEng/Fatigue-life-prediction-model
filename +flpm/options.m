@@ -26,6 +26,9 @@ function opts = options(varargin)
 %                    whole cycle and does not grow. Evaluated at the
 %                    centre of each defect (no gradient over the crack,
 %                    no relaxation).                                  [[]]
+%   'Body'           flpm.body(...): the 3D body (round bar, stress field,
+%                    net-section failure); [] = half-space under uniform
+%                    stress                                           [[]]
 ip = inputParser;
 ip.FunctionName = 'flpm.options';
 ip.addParameter('LoadRatio', 0.1, @(x) isscalar(x) && x < 1);
@@ -36,6 +39,7 @@ ip.addParameter('MinStep', 1, @(x) isscalar(x) && x > 0);
 ip.addParameter('StressTol', 0.05, @(x) isscalar(x) && x > 0);
 ip.addParameter('RecordHistory', false, @(x) islogical(x) || isnumeric(x));
 ip.addParameter('ResidualStress', [], @(x) isempty(x) || isa(x, 'function_handle'));
+ip.addParameter('Body', [], @(x) isempty(x) || isstruct(x));
 ip.parse(varargin{:});
 opts = ip.Results;
 opts.RecordHistory = logical(opts.RecordHistory);

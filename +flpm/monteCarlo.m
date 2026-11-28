@@ -12,7 +12,9 @@ function [T, sets] = monteCarlo(pops, mat, varargin)
 %
 %   Name-value pairs
 %     'SurfaceLength'   free-surface length per simulation, mm (required
-%                       unless 'DefectSets' is given); pi*D for a round bar
+%                       unless 'DefectSets' is given); pi*D for a round
+%                       bar, taken from flpm.options('Body', ...) if set,
+%                       as is 'AxialLength' (its gauge length)
 %     'AxialLength'     gauge length over which defects are spread, mm [0]
 %     'NumSimulations'  number of draws                              [400]
 %     'Seed'            seed of the per-simulation substreams          [0]
@@ -42,6 +44,11 @@ r = ip.Results;
 opts = r.Options;
 if isempty(opts), opts = flpm.options(); end
 sampleInside = isempty(r.DefectSets);
+if isfield(opts, 'Body') && ~isempty(opts.Body) && ~isempty(opts.Body.surfaceLength)
+    % a round bar fixes the sampled surface: circumference x gauge length
+    if isempty(r.SurfaceLength), r.SurfaceLength = opts.Body.surfaceLength; end
+    if r.AxialLength == 0, r.AxialLength = opts.Body.gaugeLength; end
+end
 if sampleInside
     if isempty(r.SurfaceLength)
         error('flpm:monteCarlo:length', '''SurfaceLength'' (mm) is required for sampling.');

@@ -31,7 +31,7 @@ nEval = 0;
         g = log(out.N) - log(Nt);          % +Inf for a run-out
     end
 
-onset = growthOnset(defects, mat);
+onset = growthOnset(defects, mat, opts);
 lo = onset;
 [gLo, outLo] = G(lo);
 if gLo < 0
@@ -87,7 +87,7 @@ res = struct('stress', s, 'converged', ok, 'N', out.N, ...
     'onset', onset, 'nEval', nEval, 'onsetLimited', false, 'stepInSN', false);
 end
 
-function s = growthOnset(defects, mat)
+function s = growthOnset(defects, mat, opts)
 % Smallest stress range at which a crack passes the growth check
 % dK >= dKth,eff on the first increment, after the initial coalescence.
 S = flpm.internal.prepareState(defects);
@@ -97,5 +97,13 @@ S = flpm.internal.coalesce(S);
 [Y, A] = flpm.internal.stressIntensity(S);
 Y = Y .* flpm.internal.interactionFactor(S);
 [~, dKe] = flpm.internal.growthParameters(S, mat);
-s = min(dKe ./ (Y .* sqrt(pi * A))) * (1 + 1e-9);
+f = ones(size(S.a));
+if isfield(opts, 'Body') && ~isempty(opts.Body) && ~isempty(opts.Body.stressField)
+    f = opts.Body.stressField(S.z * 1e3, S.s * 1e3, S.y * 1e3);
+    f = max(f(:) .* ones(size(S.a)), 0);
+end
+s = min(dKe ./ (f .* Y .* sqrt(pi * A))) * (1 + 1e-9);
+if ~isfinite(s)
+    error('flpm:fatigueStrength:noStress', 'No defect lies in a tensile part of the stress field.');
+end
 end

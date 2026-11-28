@@ -10,6 +10,9 @@ function out = fatigueLife(stressRange, defects, mat, opts)
 %            position (along the surface, mm)
 %   mat      flpm.material(...)
 %
+%   With opts.Body (flpm.body) the stress range at each defect is
+%   dSigma * f(depth, position, axial), taken at its centre.
+%
 %   Model (after Acta Mater. 237 (2022) 118189 and Mater. Des. 266 (2026)
 %   116162; single form, see docs/MODEL.md):
 %     da/dN = C1 F dK^(m-p) (dK - dKth)^p        a = sqrt(area)
@@ -25,12 +28,14 @@ function out = fatigueLife(stressRange, defects, mat, opts)
 %   (Kachanov's method, flpm.internal.interactionFactor); cracks whose
 %   projections touch link up and are re-characterised after BS 7910
 %   (flpm.internal.coalesce). The run ends with
-%     failure   Kmax >= KIC, with K not amplified by neighbours
+%     failure   Kmax >= KIC, with K not amplified by neighbours; in a
+%               finite body (opts.Body, flpm.body) also when the
+%               net-section stress reaches sigma0
 %     run-out   no crack can grow, or N > 1.02 * TargetLife
 %
 %   Output struct
 %     N        cycles to failure (Inf for a run-out)
-%     status   'Kc' | 'runout' | 'arrest' | 'noGrowth'
+%     status   'Kc' | 'netSection' | 'runout' | 'arrest' | 'noGrowth'
 %     killer   original index of the defect with the largest dK at the end
 %     nSteps   number of increments
 %     final    state at the end (mm)
@@ -54,7 +59,7 @@ s = stressRange;
 
 % initial dK picks the representative of defects that touch from the start
 [Y0, A0] = flpm.internal.stressIntensity(S);
-S.dK = s * Y0 .* sqrt(pi * A0);
+S.dK = s * field(S, c) .* Y0 .* sqrt(pi * A0);
 
 N = 0;
 nSteps = 0;
@@ -77,7 +82,8 @@ while true
     end
     gam = gRef.gam;
     Y = Y .* gam;                      % interaction amplifies or shields K
-    S.dK = s * Y .* sqrt(pi * A);
+    sv = s * field(S, c);              % local stress range of every defect
+    S.dK = sv .* Y .* sqrt(pi * A);
     if opts.RecordHistory && (~isequal(lastId, S.id) || any(S.a > 1.02 * lastA))
         frames(end + 1) = frame(S, Nc, gam); %#ok<AGROW>
         lastA = S.a; lastId = S.id;
@@ -86,11 +92,19 @@ while true
     % fracture of the specimen: K of each crack without the amplification
     % by its neighbours (amplified K >= KIC on the side facing a neighbour
     % breaks the ligament, i.e. link-up, which growth then reaches)
-    if max(S.dK ./ max(gam, 1) .* local(S, c, s)) >= mat.KIC
+    if max(S.dK ./ max(gam, 1) .* local(S, c, sv)) >= mat.KIC
         status = 'Kc';
         break
     end
-    [rate, active] = growthRates(S, Y, A, s, c, mat);
+    % finite body: net-section stress of the largest crack reaches sigma0
+    if isfinite(c.sectionArea)
+        lig = 1 - max(A.^2) / c.sectionArea;
+        if lig <= 0 || s / (1 - c.R) / lig >= mat.sigma0
+            status = 'netSection';
+            break
+        end
+    end
+    [rate, active] = growthRates(S, Y, A, sv, c, mat);
     if nSteps == 1 && ~any(active)
         status = 'noGrowth'; N = Inf;
         break
@@ -112,7 +126,7 @@ while true
     T.ext = S.ext + rate * dN;
     [YT, AT] = flpm.internal.stressIntensity(T);
     YT = YT .* gam;
-    rateT = growthRates(T, YT, AT, s, c, mat);
+    rateT = growthRates(T, YT, AT, sv, c, mat);
     rate = 0.5 * (rate + rateT .* (rate > 0));
 
     S.a = S.a + rate * dN;
@@ -157,6 +171,12 @@ c.R = opts.LoadRatio;
 c.U = flpm.internal.newmanU(c.R, mat.alpha);
 c.alpha = mat.alpha;
 c.res = opts.ResidualStress;
+c.field = [];
+c.sectionArea = Inf;
+if isfield(opts, 'Body') && ~isempty(opts.Body)
+    c.field = opts.Body.stressField;
+    c.sectionArea = opts.Body.sectionArea * 1e-6;      % m^2
+end
 a0  = (1/pi) * (mat.dKth_lc  / (k.Ysurface * mat.dSigma_e))^2;   % El Haddad
 a0e = (1/pi) * (mat.dKth_eff / (k.Ysurface * mat.dSigma_e))^2;
 c.l = a0 - a0e;
@@ -164,12 +184,24 @@ c.rpFactor = k.rpFactor;
 c.proximity = k.proximity;
 end
 
+function f = field(S, c)
+% Local stress relative to the nominal one at the centre of every defect
+% (1 without a body or stress field); compression (f <= 0) gives no range.
+if isempty(c.field)
+    f = ones(size(S.a));
+else
+    f = c.field(S.z * 1e3, S.s * 1e3, S.y * 1e3);
+    f = max(f(:) .* ones(size(S.a)), 0);
+end
+end
+
 function [rate, active] = growthRates(S, Y, A, s, c, mat)
-% NASGRO / Maierhofer growth rate of every defect (m/cycle).
-dK = s * Y .* sqrt(pi * A);
+% NASGRO / Maierhofer growth rate of every defect (m/cycle); s is the
+% local stress range of every defect.
+dK = s .* Y .* sqrt(pi * A);
 [kmax, U, isOpen] = local(S, c, s);
 rp = c.rpFactor * (dK .* kmax / mat.sigma0).^2;
-dKg = s * Y .* sqrt(pi * (A + rp));
+dKg = s .* Y .* sqrt(pi * (A + rp));
 decay = exp(-S.ext / c.l);
 [C1, dKe, dKl, noCl] = flpm.internal.growthParameters(S, mat);
 U = U .* ones(size(S.a));
@@ -190,12 +222,13 @@ if isempty(c.res)
     kmax = ones(size(S.a)) / (1 - c.R); U = c.U; isOpen = true(size(S.a));
     return
 end
+s = max(s, 1e-9);
 smax = s / (1 - c.R);
 sr = c.res(S.z * 1e3);
 sr = sr(:) .* ones(size(S.a));
 isOpen = smax + sr > 0;
-kmax = max(smax + sr, 0) / s;
-Rl = (smax * c.R + sr) ./ max(smax + sr, eps);
+kmax = max(smax + sr, 0) ./ s;
+Rl = (smax .* c.R + sr) ./ max(smax + sr, eps);
 U = flpm.internal.newmanU(min(Rl, 0.99), c.alpha);
 end
 
