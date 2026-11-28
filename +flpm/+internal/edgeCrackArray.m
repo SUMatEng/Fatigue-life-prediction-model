@@ -14,7 +14,8 @@ function psi = edgeCrackArray(xm, d, n)
 %   plane, graded away from the crack mouths and extended 30 depths beyond
 %   the outer cracks. K follows from the opening of the tip element and is
 %   normalised by the single crack on the same discretisation, which
-%   removes the tip-element bias. Checks (tests): equal periodic cracks
+%   removes the tip-element bias; the remaining error is about 3 %, and
+%   values above 1 are set to 1. Checks (tests): equal periodic cracks
 %   reproduce Murakami's equivalent size of periodic surface notches
 %   within about 2 %.
 if nargin < 3, n = 10; end
@@ -24,7 +25,7 @@ if isempty(ref) || nref ~= n
     ref = tipOpening(0, 1, n);
 end
 xm = xm(:); d = d(:);
-psi = tipOpening(xm, d, n) ./ d / ref;
+psi = min(tipOpening(xm, d, n) ./ d / ref, 1);      % parallel cracks only shield
 end
 
 function Dt = tipOpening(xm, d, n)

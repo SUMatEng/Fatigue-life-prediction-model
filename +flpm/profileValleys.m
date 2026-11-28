@@ -100,8 +100,10 @@ if o.Extension > 0
         dd(i - lo + 1) = dd(i - lo + 1) + o.Extension;
         p = flpm.internal.edgeCrackArray(xm(lo:hi), dd, n);
         Fext(i) = 1.1215 * p(i - lo + 1);
-        q = (1.1215 - Fext(i)) / (1.1215 - F(i));
-        if F(i) < 1.1215 && q > 0 && q < 1
+        % fraction of the shielding left; below 5 % it is taken as 5 %
+        % (released within a third of the extension)
+        if F(i) < 1.1215 - 1e-3
+            q = min(max((1.1215 - Fext(i)) / (1.1215 - F(i)), 0.05), 0.999);
             lam(i) = -o.Extension / log(q);
         end
     end

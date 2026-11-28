@@ -104,7 +104,8 @@ for i = 1:numel(pops)
         warning('flpm:weakestLink:clustering', ...
             'Population %d is clustered; the closed form treats it as Poisson.', i);
     end
-    [sz, ws, us] = nodes(p.size, nq(1), p.sizeBounds);
+    hasCop = isfield(p, 'copula') && ~isempty(p.copula);
+    [sz, ws, us] = nodes(p.size, nq(1), p.sizeBounds, ~hasCop);
     sz = sz + p.sizeOffset;
     if ~isempty(p.threshold), ws(sz <= p.threshold) = 0; end
     vd = NaN(size(sz)); vf = NaN(size(sz));
@@ -319,8 +320,11 @@ end
 end
 
 % =========================================================================
-function [x, w, u] = nodes(d, n, bounds)
-% mid-point quantiles of a truncated descriptor; equal weights
+function [x, w, u] = nodes(d, n, bounds, tail)
+% mid-point quantiles of a truncated descriptor; equal weights. With
+% tail = true the last cell is split geometrically (down to a survival
+% probability of 2^-24/n), so that the largest defect of a population of
+% many defects is resolved and not cut off at the last quantile.
 if strcmp(d.kind, 'const')
     x = d.value; w = 1; u = 0.5; return
 end
@@ -329,9 +333,15 @@ Flo = 0; Fhi = 1;
 if isfinite(lo), Flo = cdf(d.value, lo); end
 if isfinite(hi), Fhi = cdf(d.value, hi); end
 u = ((1:n)' - 0.5) / n;
+w = ones(n, 1) / n;
+if nargin > 3 && tail
+    e = 1 - 2.^-(0:24)' / n;               % edges of the split last cell
+    e(end + 1) = 1;
+    u = [u(1:end-1); (e(1:end-1) + e(2:end)) / 2];
+    w = [w(1:end-1); diff(e)];
+end
 x = icdf(d.value, Flo + u * (Fhi - Flo));
 x = min(max(x, lo), hi);
-w = ones(n, 1) / n;
 end
 
 function [Lam, logS, F] = survival(Pi, s, strict)
