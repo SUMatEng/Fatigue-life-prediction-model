@@ -59,6 +59,8 @@ axial positions with `flpm.defectSet(size, depth, position, 'Axial', y)`.
 | `flpm.fatigueStrength` | Stress range giving the target life |
 | `flpm.monteCarlo` | Strength distribution and killer-defect statistics |
 | `flpm.roughnessShielding` | Y_R and √area_R from Rv and RSm |
+| `flpm.profileValleys` | Valleys of a measured profile with the shielding of each by its actual neighbours, and its release with crack growth |
+| `flpm.roughnessPopulation` | Surface population (peaks over threshold, measured shielding factors) from analysed profiles |
 | `flpm.fitGrowthLaw` | Calibrate the near-threshold growth law (air, or sealed/vacuum) from da/dN data |
 | `flpm.projectedArea` | √area on the plane normal to the load, from XCT projections or an ellipsoid |
 | `flpm.body` | 3D body: round bar, stress field over each crack (axial, bending, rotating bending, custom), finite-section correction of K, net-section failure |

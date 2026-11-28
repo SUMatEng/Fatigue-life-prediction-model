@@ -32,11 +32,7 @@ A is continuous where a disc touches the surface. Murakami's proximity rule
 gives a step at h = r/0.8. That step is what makes a pore just inside the
 proximity band the most severe position.
 
-Roughness valleys of depth Rv with shielding factor Y_R, so that
-K = Y_R σ √(π Rv) (Mater. Des. Eqs. 7–9), become surface-breaking discs
-centred on the surface with A = (Y_R/0.65)² Rv. This is equivalent to the
-same K. With no shielding (Y_R = 1.12), A ≈ 2.97 Rv, which is Murakami's
-long shallow-notch limit.
+Roughness valleys are described in the section Surface roughness.
 
 ## Crack growth (NASGRO with closure build-up)
 
@@ -137,11 +133,74 @@ the computed γ.
   through Murakami's Y and A of each crack. A near-surface pair is
   therefore treated as in an infinite body, and the front points above
   the surface are not excluded from the maximum.
-* Surface roughness valleys are surface discs in the same set, so the
-  roughness–pore interaction enters through γ and link-up, with the same
-  caveat.
+* Roughness valleys are in the same set. A valley interacts with pores
+  as a penny crack of its depth; valleys do not interact with each other
+  here, because their mutual shielding is in their geometry factor
+  (Surface roughness).
 * Cracks are taken as flat discs normal to the load. Tilted pores enter
   through their projected area (`flpm.projectedArea`), not their tilt.
+
+## Surface roughness
+
+A valley of depth d is a crack of that depth. Its stress intensity is
+K = F σ √(π d), with F = 1.12 for a single valley and F < 1.12 when
+neighbouring valleys shield it.
+
+**Shielding from the measured profile** (`flpm.profileValleys`). Every
+valley of a profile is an edge crack of its own depth at its own
+position in a half-plane, and K of all of them is solved together
+(displacement discontinuity method, `flpm.internal.edgeCrackArray`),
+normalised by the single edge crack on the same discretisation. Equal
+valleys at equal pitch reproduce Murakami's periodic solution
+(`flpm.roughnessShielding`, Mater. Des. Eqs. 7–9) within about 4 %. On a
+real profile the two differ where it matters: the periodic formula with
+the mean Rv and RSm gives one factor for all valleys, whereas a valley
+deeper than its neighbours is nearly unshielded and a valley beside a
+deeper one is strongly shielded.
+
+**Release of the shielding.** Shielding is a property of the
+configuration, not of the valley. When a crack grows out of its valley
+while the neighbours stay, it leaves their shadow:
+
+```
+F(Δa) = 1.1215 − (1.1215 − F0) exp(−Δa/λ)
+```
+
+`profileValleys` computes λ for the valleys above the threshold by
+extending that crack alone (default 30 µm) and solving again. For equal
+valleys 160 µm apart, λ is 40 to 80 µm for depths of 20 to 80 µm. The
+crack that governs the fatigue limit extends by tens of micrometres
+before it arrests, so part of the shielding is lost before the arrest
+condition is reached. With a fixed factor the strength of a shielded
+surface is overestimated.
+
+**In the model** (`flpm.defectPopulation('surface', ...)`,
+`flpm.roughnessPopulation`). A valley is a shallow, wide surface crack of
+its true depth (half-length `ValleyAspect` × depth along the surface,
+default 10). For such a crack Murakami's limit √area = √10 × depth
+applies, and Y = 0.65 F(h)/(0.65·10^¼) gives K = F(h) σ √(π h), h being
+the current depth. As the crack grows and rounds, K tends to Murakami's
+semi-elliptical surface crack. The population is peaks over threshold on
+the valley depth (as in the published model), each sampled valley taking
+the factor F0 of one of the measured valleys above the threshold.
+
+**Assumptions to check.**
+
+* 2D: valleys are long grooves normal to the load. The valley length is
+  not measured by a line profile; `ValleyAspect` sets both the crack
+  shape and the areal density (count per mm of profile divided by the
+  valley length). Areal topography or XCT of the surface would replace
+  this assumption.
+* A valley is a crack of its depth, whatever its root radius, and there
+  is no initiation phase. This is conservative for blunt valleys.
+* Depths are measured from the mean line of the filtered profile
+  (Gaussian, cutoff 0.8 mm), as for Rv.
+* A stylus does not see re-entrant notches and reads adhered powder as
+  peaks.
+* The release law is fitted at one extension, with the neighbours not
+  growing. If several neighbouring cracks grow together, shielding
+  increases instead; the governing crack is by definition the one that
+  outgrows the others.
 
 ## Residual stress (local mean-stress shift)
 
