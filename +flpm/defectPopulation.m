@@ -18,6 +18,14 @@ function pop = defectPopulation(type, varargin)
 %             'SizeOffset', 0.050, ...                            % EVT threshold u
 %             'CountPerLength', 0.37, ...                         % V, per mm
 %             'ShieldingFactor', 1.02);                           % Y_R
+%     or from measured profiles: flpm.roughnessPopulation(flpm.profileValleys(x, z)).
+%     A valley of depth Rv is a shallow, wide surface crack of that depth
+%     (half-length ValleyAspect * Rv along the surface) with
+%         K = F sigma sqrt(pi h),   F = 1.1215 - (1.1215 - Y_R) exp(-(h - Rv)/lambda)
+%     h its current depth: the shielding by the neighbouring valleys is
+%     released over the length lambda as the crack grows out of its
+%     valley. Once the crack has rounded, K is Murakami's 0.65 sigma
+%     sqrt(pi sqrt(area)) scaled by F/1.1215.
 %
 %   A descriptor is a distribution object (makedist/fitdist, including
 %   'Kernel'), a data vector (kernel fit), a scalar (constant) or a makedist
@@ -46,7 +54,16 @@ function pop = defectPopulation(type, varargin)
 %     'SizeBounds', 'DepthBounds'  truncation [1e-6 Inf], [0 Inf]
 %     'ShieldingFactor' surface: Y_R of the roughness valleys, defined with
 %                       the valley depth, K = Y_R s sqrt(pi Rv)
-%                       (flpm.roughnessShielding); 1.12 = unshielded notch [1.12]
+%                       (flpm.roughnessShielding); 1.12 = unshielded notch.
+%                       A vector (the measured factors of
+%                       flpm.profileValleys) is resampled, one value per
+%                       valley                                         [1.12]
+%     'ReleaseLength'   surface: lambda, mm, over which the shielding is
+%                       released as the crack grows out of the valley;
+%                       Inf keeps Y_R                                   [Inf]
+%     'ValleyAspect'    surface: half-length of a valley along the surface
+%                       over its depth (a long groove; 2D below about 6.4
+%                       is no longer reached)                            [10]
 %     'Clustering'      flpm.clustering(...) or a fit from
 %                       flpm.fitClustering: Thomas cluster process for the
 %                       locations; the count stays the mean total number of
@@ -74,7 +91,9 @@ ip.addParameter('CountModel', 'fixed');
 ip.addParameter('Threshold', [], @(x) isempty(x) || (isscalar(x) && x >= 0));
 ip.addParameter('SizeBounds', [1e-6 Inf]);
 ip.addParameter('DepthBounds', [0 Inf]);
-ip.addParameter('ShieldingFactor', 1.12, @(x) isscalar(x) && x > 0);
+ip.addParameter('ShieldingFactor', 1.12, @(x) isnumeric(x) && ~isempty(x) && all(x(:) > 0));
+ip.addParameter('ReleaseLength', Inf, @(x) isscalar(x) && x >= 0);
+ip.addParameter('ValleyAspect', 10, @(x) isscalar(x) && x >= 1);
 ip.addParameter('Clustering', []);
 ip.addParameter('Copula', []);
 ip.addParameter('Name', type);
@@ -132,6 +151,8 @@ switch type
     case 'surface'
         pop.depth = [];
         pop.depthBounds = [];
-        pop.shielding = r.ShieldingFactor;
+        pop.shielding = r.ShieldingFactor(:);
+        pop.release = r.ReleaseLength;
+        pop.valleyAspect = r.ValleyAspect;
 end
 end

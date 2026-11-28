@@ -23,6 +23,11 @@ function [Y, A, cls, fw] = stressIntensity(S, D)
 %   limited to sqrt(10) times the depth of the deepest point (Murakami's
 %   limit for shallow, wide cracks).
 %
+%   Roughness valleys (S.F0 not NaN) are surface cracks whose Y carries
+%   the shielding factor of flpm.profileValleys or flpm.roughnessShielding,
+%   Y = 0.65 F(h) / (0.65 10^(1/4)), so that K = F sigma sqrt(pi h) for a
+%   long shallow crack of depth h.
+%
 %   Finite section (D given). Y is multiplied by fw, the ratio of a
 %   round-bar solution to its small-crack limit, so that Murakami's
 %   factors remain the limit of small defects:
@@ -59,6 +64,18 @@ A(sn) = min(A(sn), sqrt(10) * (z(sn) + h(sn)));
 cls = zeros(size(A));
 cls(near) = 1;
 cls(surf) = 2;
+
+% Roughness valleys: K = F sigma sqrt(pi h) while the crack is a long
+% shallow groove (A = sqrt(10) h), with the shielding by the neighbouring
+% valleys released as the crack grows out of the valley.
+if isfield(S, 'F0')
+    rg = ~isnan(S.F0) & surf;
+    if any(rg)
+        ext = max(h(rg) - S.d0(rg), 0);
+        F = 1.1215 - (1.1215 - S.F0(rg)) .* exp(-ext ./ max(S.lam(rg), realmin));
+        Y(rg) = Y(rg) .* F / (k.Ysurface * 10^0.25);
+    end
+end
 
 fw = ones(size(A));
 if nargin > 1 && isfinite(D)

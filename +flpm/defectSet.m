@@ -14,12 +14,18 @@ function set = defectSet(sizeMm, depthMm, positionMm, varargin)
 %               sqrt(area) of the defect.
 %     'Tilt'    angle of the long axis to the free surface, degrees
 %               (0 = parallel to the surface, 90 = pointing at it)
+%     'Shielding', 'Release'  roughness valleys only (see
+%               flpm.defectPopulation): geometry factor F of the valley
+%               with K = F sigma sqrt(pi depth) (NaN for other defects)
+%               and release length, mm
 %   NaN entries (padding of variable-length rows) are removed.
 ip = inputParser;
 ip.addParameter('Population', []);
 ip.addParameter('Axial', []);
 ip.addParameter('Aspect', []);
 ip.addParameter('Tilt', []);
+ip.addParameter('Shielding', []);
+ip.addParameter('Release', []);
 ip.parse(varargin{:});
 n = numel(sizeMm);
 v = {sizeMm(:), depthMm(:) .* ones(n, 1), positionMm(:) .* ones(n, 1)};
@@ -42,6 +48,13 @@ end
 if ~isempty(ip.Results.Tilt)
     q = ip.Results.Tilt(:) .* ones(n, 1);
     set.tilt = q(keep);
+end
+if ~isempty(ip.Results.Shielding)
+    q = ip.Results.Shielding(:) .* ones(n, 1);
+    set.shielding = q(keep);
+    q = Inf(n, 1);
+    if ~isempty(ip.Results.Release), q = ip.Results.Release(:) .* ones(n, 1); end
+    set.release = q(keep);
 end
 if ~isempty(ip.Results.Population)
     p = ip.Results.Population(:) .* ones(n, 1);

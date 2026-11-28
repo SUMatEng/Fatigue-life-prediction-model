@@ -258,7 +258,8 @@ if n > 1
     % most at (dr1 + dr2)/dN; aligned planes only (flpm.internal.coalesce)
     rho = flpm.internal.polarRadius(b, cc, S.tilt, atan2(S.z - S.z.', S.s - S.s.'));
     gap = hypot(S.s - S.s.', S.z - S.z.') - rho - rho.';
-    aligned = abs(S.y - S.y.') <= r + r.';
+    ra = flpm.internal.alignRadius(S);
+    aligned = abs(S.y - S.y.') <= ra + ra.';
     v = vr + vr.';
     allow = 0.5 * gap + min(small, small.');
     mask = v > 0 & ~eye(n, 'logical') & gap > 0 & aligned;

@@ -31,9 +31,14 @@ gam = ones(n, 1);
 info = struct('pairs', 0);
 if n < 2, return, end
 if nargin < 2 || isempty(opts), opts = struct(); end
-r = S.a / sqrt(pi);
+% a roughness valley acts on its neighbours as a penny crack of its
+% depth; valleys do not interact with each other here, because their
+% mutual shielding is already in their geometry factor
+r = flpm.internal.alignRadius(S);
+rough = false(n, 1);
+if isfield(S, 'F0'), rough = ~isnan(S.F0); end
 D = sqrt((S.s - S.s.').^2 + (S.z - S.z.').^2 + (S.y - S.y.').^2);
-near = D - (r + r.') < 4 * (r + r.') & ~eye(n);
+near = D - (r + r.') < 4 * (r + r.') & ~eye(n) & ~(rough & rough.');
 if ~any(near(:)), return, end
 info.pairs = nnz(near) / 2;
 

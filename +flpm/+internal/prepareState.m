@@ -49,6 +49,15 @@ end
 if isfield(defects, 'tilt') && ~isempty(defects.tilt)
     S.tilt = defects.tilt(:) .* ones(n, 1) * pi / 180;
 end
+S.F0 = NaN(n, 1);                  % roughness valley: geometry factor, else NaN
+S.lam = Inf(n, 1);                 % release length of the shielding, m
+if isfield(defects, 'shielding') && ~isempty(defects.shielding)
+    S.F0 = defects.shielding(:) .* ones(n, 1);
+    if isfield(defects, 'release') && ~isempty(defects.release)
+        S.lam = defects.release(:) .* ones(n, 1) / 1000;
+    end
+end
+S.d0 = S.a0 ./ sqrt(pi * S.ar0);   % initial depth of a valley (its short semi-axis)
 S.ext = zeros(n, 1);               % crack extension Delta a
 S.id  = (1:n)';                    % original index
 S.dK  = zeros(n, 1);               % last nominal dK

@@ -62,7 +62,6 @@ end
 function set = drawOne(pops, L, Lz, seed, k)
 rs = RandStream('mrg32k3a', 'Seed', seed);
 rs.Substream = k;
-Ys = flpm.internal.constants().Ysurface;
 parts = cell(numel(pops), 1);
 for j = 1:numel(pops)
     p = pops{j};
@@ -104,26 +103,45 @@ for j = 1:numel(pops)
         sz = sz(keep); dep = dep(keep); pos = pos(keep); ax = ax(keep);
         n = numel(sz);
     end
-    if strcmp(p.type, 'surface')
-        sz = sqrt(2) * (p.shielding / Ys)^2 * sz;   % half-disc below the surface
-    end
     asp = ones(n, 1); tlt = zeros(n, 1);
+    shd = NaN(n, 1); rel = Inf(n, 1);
+    if strcmp(p.type, 'surface')
+        % a valley of depth sz: wide surface ellipse of that depth
+        [ar, lam] = valleyShape(p);
+        shd = p.shielding(1) * ones(n, 1);
+        if numel(p.shielding) > 1 && n > 0
+            shd = p.shielding(randi(rs, numel(p.shielding), n, 1));
+        end
+        rel(:) = lam;
+        asp(:) = ar;
+        sz = sz * sqrt(pi * ar);
+    end
     if isfield(p, 'aspect') && ~isempty(p.aspect)
         asp = flpm.internal.sampleDescriptor(p.aspect, n, [1 Inf], rs);
     end
     if isfield(p, 'tilt') && ~isempty(p.tilt)
         tlt = flpm.internal.sampleDescriptor(p.tilt, n, [-Inf Inf], rs);
     end
-    parts{j} = [sz, dep, pos, ax, repmat(j, n, 1), asp, tlt];
+    parts{j} = [sz, dep, pos, ax, repmat(j, n, 1), asp, tlt, shd, rel];
 end
 M = vertcat(parts{:});
-if isempty(M), M = zeros(0, 7); end
+if isempty(M), M = zeros(0, 9); end
 set = struct('size', M(:,1), 'depth', M(:,2), 'position', M(:,3), ...
     'axial', M(:,4), 'population', M(:,5));
 if any(M(:,6) ~= 1)
     set.aspect = M(:,6);
     set.tilt = M(:,7);
 end
+if any(~isnan(M(:,8)))
+    set.shielding = M(:,8);        % NaN: not a roughness valley
+    set.release = M(:,9);
+end
+end
+
+function [ar, lam] = valleyShape(p)
+ar = 10; lam = Inf;
+if isfield(p, 'valleyAspect') && ~isempty(p.valleyAspect), ar = p.valleyAspect; end
+if isfield(p, 'release') && ~isempty(p.release), lam = p.release; end
 end
 
 function [dep, pos, ax] = clusteredLocations(p, mu, L, Lz, rs)

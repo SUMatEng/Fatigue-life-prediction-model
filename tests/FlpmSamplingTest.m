@@ -46,10 +46,12 @@ classdef FlpmSamplingTest < matlab.unittest.TestCase
             s = flpm.samplePopulation(tc.surf, 'simulation', 1, 'SurfaceLength', tc.L, 'Seed', 3);
             tc.verifyNumElements(s.size, round(0.5*tc.L));
             tc.verifyEqual(s.depth, zeros(numel(s.size), 1));
-            % K of the sampled disc equals Y_R s sqrt(pi Rv)
+            % K of the sampled valley equals Y_R s sqrt(pi Rv), with Rv its depth
             S = flpm.internal.prepareState(s);
             [Y, A] = flpm.internal.stressIntensity(S);
-            Rv = (s.size/sqrt(2)) / (1.02/0.65)^2 / 1000;
+            Rv = s.size / sqrt(pi * 10) / 1000;
+            [~, ~, h] = flpm.internal.shape(S);
+            tc.verifyEqual(h, Rv, 'RelTol', 1e-12);
             tc.verifyEqual(Y .* sqrt(A), 1.02 * sqrt(Rv), 'RelTol', 1e-12);
             tc.verifyTrue(all(Rv*1000 >= 0.020 - 1e-12));
         end

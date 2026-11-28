@@ -91,7 +91,6 @@ end
 if isstruct(pops), pops = num2cell(pops); end
 L = o.SurfaceLength; Lz = o.AxialLength;
 nq = o.NumQuad;
-Ys = flpm.internal.constants().Ysurface;
 
 % ---- quadrature nodes ----------------------------------------------------
 P = cell(numel(pops), 1);
@@ -108,8 +107,17 @@ for i = 1:numel(pops)
     [sz, ws, us] = nodes(p.size, nq(1), p.sizeBounds);
     sz = sz + p.sizeOffset;
     if ~isempty(p.threshold), ws(sz <= p.threshold) = 0; end
+    vd = NaN(size(sz)); vf = NaN(size(sz));
     if strcmp(p.type, 'surface')
-        sz = sqrt(2) * (p.shielding / Ys)^2 * sz;
+        % valleys: nodes over the depth and over the measured shielding factors
+        ar = 10; if isfield(p, 'valleyAspect') && ~isempty(p.valleyAspect), ar = p.valleyAspect; end
+        Fs = p.shielding(:);
+        if numel(Fs) > 5, Fs = quantile(Fs, [0.1 0.3 0.5 0.7 0.9])'; end
+        [vd, vf] = ndgrid(sz, Fs);
+        ws = repmat(ws(:) / numel(Fs), numel(Fs), 1);
+        us = repmat(us(:), numel(Fs), 1);
+        vd = vd(:); vf = vf(:);
+        sz = vd * sqrt(pi * ar);
         dp = 0; wd = 1;
     else
         [dp, wd, ud] = nodes(p.depth, nq(2), p.depthBounds);
@@ -127,6 +135,8 @@ for i = 1:numel(pops)
         end
     end
     [S1, D1, P1, Y1] = ndgrid(sz, dp, ps, ya);
+    VD = repmat(vd(:), [1, numel(dp), numel(ps), numel(ya)]);
+    VF = repmat(vf(:), [1, numel(dp), numel(ps), numel(ya)]);
     [w1, w2, w3, w4] = ndgrid(ws, wd, wp, wy);
     if cop                     % joint size-depth weights from the copula density
         [U1, U2] = ndgrid(us, ud);
@@ -140,8 +150,10 @@ for i = 1:numel(pops)
         w = w1 .* w2 .* w3 .* w4;
     end
     keep = w(:) > 0;
-    T = table(repmat(i, nnz(keep), 1), S1(keep), D1(keep), P1(keep), Y1(keep), w(keep), ...
-        'VariableNames', {'population', 'size', 'depth', 'position', 'axial', 'w'});
+    T = table(repmat(i, nnz(keep), 1), S1(keep), D1(keep), P1(keep), Y1(keep), ...
+        VD(keep), VF(keep), w(keep), ...
+        'VariableNames', {'population', 'size', 'depth', 'position', 'axial', ...
+        'valleyDepth', 'shielding', 'w'});
     % count
     if ~isempty(p.countPerLength)
         mu = p.countPerLength * L;
@@ -164,15 +176,26 @@ allT = vertcat(allT.T);
 [mats, wt] = flpm.internal.thresholdNodes(mat);
 Ms = o.Map;
 if isempty(Ms)
-    rngS = [min(allT.size), max(allT.size)];
-    Ms = cellfun(@(m) flpm.arrestMap(m, opts, 'SizeRange', [0.9 1.1] .* rngS), mats, ...
-        'UniformOutput', false);
+    vol = isnan(allT.valleyDepth);
+    if any(vol)
+        rngS = [min(allT.size(vol)), max(allT.size(vol))];
+        Ms = cellfun(@(m) flpm.arrestMap(m, opts, 'SizeRange', [0.9 1.1] .* rngS), mats, ...
+            'UniformOutput', false);
+    else
+        Ms = repmat({struct('eval', @(s, d) Inf(size(s)))}, numel(mats), 1);
+    end
 elseif isstruct(Ms)
     Ms = {Ms};
 end
 if numel(Ms) ~= numel(mats)
     error('flpm:weakestLink:map', ...
         'Give one map per threshold node (%d; flpm.internal.thresholdNodes).', numel(mats));
+end
+% roughness valleys: strength of the single valley, per threshold node
+for i = 1:numel(P)
+    p = pops{i};
+    if ~strcmp(p.type, 'surface'), continue, end
+    P{i}.sw = cellfun(@(m) valleyStrength(P{i}.T, p, m, opts), mats, 'UniformOutput', false);
 end
 f = [];
 if ~isempty(o.StressField)
@@ -182,7 +205,7 @@ end
 % ---- weakest link at each node, then mixed over the threshold ---------
 R = cell(numel(Ms), 1);
 for k = 1:numel(Ms)
-    R{k} = core(P, Ms{k}, f);
+    R{k} = core(P, Ms{k}, f, k);
 end
 sc = unique(cell2mat(cellfun(@(r) r.sc, R, 'UniformOutput', false)));
 stress = o.Stress;
@@ -216,11 +239,42 @@ W.surfaceLength = L;
 W.axialLength = Lz;
 end
 
-function R = core(P, M, f)
+function s = valleyStrength(T, p, mat, opts)
+% Fatigue strength of a single roughness valley, interpolated over its
+% depth for every shielding node.
+ar = 10; lam = Inf;
+if isfield(p, 'valleyAspect') && ~isempty(p.valleyAspect), ar = p.valleyAspect; end
+if isfield(p, 'release') && ~isempty(p.release), lam = p.release; end
+s = zeros(height(T), 1);
+uF = unique(T.shielding);
+for j = 1:numel(uF)
+    in = T.shielding == uF(j);
+    d = T.valleyDepth(in);
+    g = unique(exp(linspace(log(min(d)), log(max(d)), 14)));
+    sg = zeros(size(g));
+    for q = 1:numel(g)
+        one = flpm.defectSet(g(q) * sqrt(pi * ar), 0, 0, 'Aspect', ar, ...
+            'Shielding', uF(j), 'Release', lam);
+        r = flpm.fatigueStrength(one, mat, opts);
+        sg(q) = r.stress;
+    end
+    if isscalar(g)
+        s(in) = sg;
+    else
+        s(in) = exp(interp1(log(g), log(sg), log(d), 'linear', 'extrap'));
+    end
+end
+end
+
+function R = core(P, M, f, k)
 % critical stresses, survival functions and killer probabilities for one map
 for i = 1:numel(P)
     T = P{i}.T;
-    sw = M.eval(T.size, T.depth);
+    if isfield(P{i}, 'sw') && ~isempty(P{i}.sw)
+        sw = P{i}.sw{k};
+    else
+        sw = M.eval(T.size, T.depth);
+    end
     fi = ones(height(T), 1);
     if ~isempty(f), fi = f{i}(:) .* ones(height(T), 1); end
     T.sigmaC = sw ./ max(fi, eps);

@@ -48,6 +48,7 @@ while numel(S.a) > 1
         S.a0(rep) = S.a(rep);                      % the inscribed ellipse
         S.ar0(rep) = max(c, h) / min(c, h);
         S.tilt(rep) = (h > c) * pi / 2;
+        if isfield(S, 'F0'), S.F0(rep) = NaN; end  % a linked crack is no longer a shielded valley
         S.ext(rep) = max(S.ext(m));
         S.dK(rep) = max(S.dK(m));
         keep(m(m ~= rep)) = false;
@@ -63,7 +64,7 @@ function A = interacting(S)
 % Contact of the projections, for cracks in aligned planes.
 % In-plane contact along the line of centres, with the radius of each
 % ellipse in that direction (exact for discs).
-r = S.a / sqrt(pi);
+r = flpm.internal.alignRadius(S);
 [b, c] = flpm.internal.shape(S);
 phi = atan2(S.z - S.z.', S.s - S.s.');
 rho = flpm.internal.polarRadius(b, c, S.tilt, phi);
