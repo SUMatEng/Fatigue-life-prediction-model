@@ -80,7 +80,10 @@ if isfield(opts, 'Body') && ~isempty(opts.Body)
     if isempty(o.SurfaceLength), o.SurfaceLength = opts.Body.surfaceLength; end
     if o.AxialLength == 0, o.AxialLength = opts.Body.gaugeLength; end
     if isempty(o.StressField), o.StressField = opts.Body.stressField; end
-    opts.Body.stressField = [];    % the arrest map is that of a defect at unit stress
+    % The arrest map is that of a single defect at unit stress in a
+    % half-space: the finite-section correction is negligible at arrest
+    % (crack depth << diameter) and would break the size scaling of the map.
+    opts.Body = [];
 end
 if isempty(o.SurfaceLength)
     error('flpm:weakestLink:length', '''SurfaceLength'' (mm) is required.');
@@ -94,6 +97,10 @@ Ys = flpm.internal.constants().Ysurface;
 P = cell(numel(pops), 1);
 for i = 1:numel(pops)
     p = pops{i};
+    if isfield(p, 'aspect') && ~isempty(p.aspect)
+        warning('flpm:weakestLink:aspect', ...
+            'Population %d has an aspect ratio; the closed form treats its defects as discs (use flpm.monteCarlo).', i);
+    end
     if isfield(p, 'clustering') && ~isempty(p.clustering)
         warning('flpm:weakestLink:clustering', ...
             'Population %d is clustered; the closed form treats it as Poisson.', i);

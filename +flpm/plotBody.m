@@ -48,6 +48,11 @@ elseif isfield(x, 'size')
     if isfield(x, 'axial') && ~isempty(x.axial), ax0 = x.axial(:) .* ones(n, 1); end
     F = struct('N', 0, 'size', x.size(:), 'depth', x.depth(:), 'position', x.position(:), ...
         'axial', ax0, 'id', (1:n)', 'dK', x.size(:), 'gamma', ones(n, 1));
+    if isfield(x, 'aspect') && ~isempty(x.aspect)
+        F.aspect = max(x.aspect(:), 1 ./ x.aspect(:)) .* ones(n, 1);
+        F.tilt = zeros(n, 1);
+        if isfield(x, 'tilt') && ~isempty(x.tilt), F.tilt = x.tilt(:) .* ones(n, 1); end
+    end
     head = sprintf('%d defects', n);
 else
     error('flpm:plotBody:input', 'Give a defect set or the output of flpm.fatigueLife with ''RecordHistory''.');
@@ -146,8 +151,9 @@ else
     patch(ax1, G.pos([1 2 2 1]), G.ax([1 1 2 2]), [0 0 0 0], [0.5 0.5 0.5], ...
         'FaceAlpha', 0.12, 'EdgeColor', [0.45 0.45 0.45]);
     for i = 1:numel(r)
-        px = f.position(i) + r(i) * cos(th);
-        pz = -max(f.depth(i) + r(i) * sin(th), 0);
+        [ds, dz] = outline(f, i, th);
+        px = f.position(i) + ds;
+        pz = -max(f.depth(i) + dz, 0);
         patch(ax1, px, f.axial(i) + 0 * px, pz, col(i, :), 'EdgeColor', col(i, :) * 0.7, ...
             'FaceAlpha', 0.75, 'LineWidth', 0.5);
     end
@@ -164,8 +170,9 @@ for i = order
     if G.bar
         [px, py] = discBar(f, i, th, G.R);
     else
-        px = f.position(i) + r(i) * cos(th);
-        py = max(f.depth(i) + r(i) * sin(th), 0);
+        [ds, dz] = outline(f, i, th);
+        px = f.position(i) + ds;
+        py = max(f.depth(i) + dz, 0);
     end
     if other(i)
         patch(ax2, px, py, col(i, :), 'FaceAlpha', 0.15, 'EdgeColor', [0.55 0.55 0.55], 'LineStyle', ':');
@@ -190,14 +197,24 @@ box(ax2, 'on'); hold(ax2, 'off');
 end
 
 function [px, py] = discBar(f, i, th, R)
-% Disc of defect i in the cross-section of a round bar, clipped at the surface.
+% Outline of defect i in the cross-section of a round bar, clipped at the surface.
 rho = R - f.depth(i);
 phi = f.position(i) / R;
-r = f.size(i) / sqrt(pi);
-px = rho * cos(phi) + r * cos(th);
-py = rho * sin(phi) + r * sin(th);
+[ds, dz] = outline(f, i, th);
+px = rho * cos(phi) - ds * sin(phi) - dz * cos(phi);
+py = rho * sin(phi) + ds * cos(phi) - dz * sin(phi);
 d = hypot(px, py);
 out = d > R;
 px(out) = px(out) .* R ./ d(out);
 py(out) = py(out) .* R ./ d(out);
+end
+
+function [ds, dz] = outline(f, i, th)
+% Ellipse of defect i: offsets along the surface and in depth.
+ar = 1; t = 0;
+if isfield(f, 'aspect') && ~isempty(f.aspect), ar = f.aspect(i); t = f.tilt(i) * pi / 180; end
+b = f.size(i) / sqrt(pi * ar);
+c = ar * b;
+ds = c * cos(t) * cos(th) - b * sin(t) * sin(th);
+dz = c * sin(t) * cos(th) + b * cos(t) * sin(th);
 end

@@ -6,6 +6,9 @@ function S = prepareState(defects)
 %       position  position of the centre along the free surface, mm
 %     optional
 %       axial     position along the load axis, mm (default 0: one plane)
+%       aspect    aspect ratio of the defect in the plane normal to the
+%                 load, long/short (values below 1 are inverted)
+%       tilt      angle of the long axis to the free surface, degrees
 n = numel(defects.size);
 req = {'size', 'depth', 'position'};
 for k = 1:numel(req)
@@ -32,6 +35,19 @@ if isfield(defects, 'axial') && ~isempty(defects.axial)
     S.y = defects.axial(:) .* ones(n, 1) / 1000;
 else
     S.y = zeros(n, 1);
+end
+S.ar0 = ones(n, 1);                % aspect ratio (long/short) at size a0
+S.a0 = S.a;
+S.tilt = zeros(n, 1);              % long axis to the free surface, rad
+if isfield(defects, 'aspect') && ~isempty(defects.aspect)
+    ar = defects.aspect(:) .* ones(n, 1);
+    if any(~isfinite(ar)) || any(ar <= 0)
+        error('flpm:defects:aspect', 'Aspect ratios must be positive and finite.');
+    end
+    S.ar0 = max(ar, 1 ./ ar);
+end
+if isfield(defects, 'tilt') && ~isempty(defects.tilt)
+    S.tilt = defects.tilt(:) .* ones(n, 1) * pi / 180;
 end
 S.ext = zeros(n, 1);               % crack extension Delta a
 S.id  = (1:n)';                    % original index

@@ -29,6 +29,13 @@ function pop = defectPopulation(type, varargin)
 %     'SizeOffset'      added to every sampled size (EVT threshold u)     [0]
 %     'Depth'           volumetric: depth of the defect centre below the
 %                       free surface, mm                             (required)
+%     'Aspect'          volumetric: aspect ratio (long/short, >= 1) of the
+%                       defect in the plane normal to the load; the size
+%                       stays its sqrt(area)                    [1, a disc]
+%     'Tilt'            volumetric: angle of the long axis to the free
+%                       surface, degrees (0 = parallel to the surface,
+%                       90 = pointing at it), e.g.
+%                       makedist('Uniform', 'lower', 0, 'upper', 180)    [0]
 %     'Count'           defects per simulated section, or
 %     'CountPerLength'  defects per mm of free-surface length; the count is
 %                       CountPerLength * SurfaceLength, or
@@ -58,6 +65,8 @@ ip.FunctionName = 'flpm.defectPopulation';
 ip.addParameter('Size', []);
 ip.addParameter('SizeOffset', 0, @(x) isscalar(x) && x >= 0);
 ip.addParameter('Depth', []);
+ip.addParameter('Aspect', []);
+ip.addParameter('Tilt', []);
 ip.addParameter('Count', []);
 ip.addParameter('CountPerLength', []);
 ip.addParameter('CountPerArea', []);
@@ -93,6 +102,8 @@ pop.countPerLength = r.CountPerLength;
 pop.countPerArea = r.CountPerArea;
 pop.countModel = validatestring(r.CountModel, {'fixed', 'poisson'});
 pop.threshold = r.Threshold;
+pop.aspect = [];
+pop.tilt = [];
 pop.clustering = [];
 if ~isempty(r.Clustering)
     c = r.Clustering;
@@ -116,6 +127,8 @@ switch type
         pop.depth = flpm.internal.toDistribution(r.Depth, 'Depth');
         pop.depthBounds = r.DepthBounds;
         pop.shielding = [];
+        if ~isempty(r.Aspect), pop.aspect = flpm.internal.toDistribution(r.Aspect, 'Aspect'); end
+        if ~isempty(r.Tilt), pop.tilt = flpm.internal.toDistribution(r.Tilt, 'Tilt'); end
     case 'surface'
         pop.depth = [];
         pop.depthBounds = [];

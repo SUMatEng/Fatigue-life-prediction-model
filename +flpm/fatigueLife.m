@@ -11,7 +11,10 @@ function out = fatigueLife(stressRange, defects, mat, opts)
 %   mat      flpm.material(...)
 %
 %   With opts.Body (flpm.body) the stress range at each defect is
-%   dSigma * f(depth, position, axial), taken at its centre.
+%   dSigma * f(depth, position, axial), evaluated over the crack
+%   (flpm.internal.localStress), and K carries the finite-section
+%   correction of the bar (flpm.internal.stressIntensity). Defects may
+%   have an aspect ratio and a tilt (flpm.defectSet).
 %
 %   Model (after Acta Mater. 237 (2022) 118189 and Mater. Des. 266 (2026)
 %   116162; single form, see docs/MODEL.md):
@@ -58,7 +61,7 @@ c = constants(mat, opts);
 s = stressRange;
 
 % initial dK picks the representative of defects that touch from the start
-[Y0, A0] = flpm.internal.stressIntensity(S);
+[Y0, A0] = flpm.internal.stressIntensity(S, c.D);
 S.dK = s * field(S, c) .* Y0 .* sqrt(pi * A0);
 
 N = 0;
@@ -66,14 +69,14 @@ nSteps = 0;
 gRef = struct('id', [], 'a', [], 'gam', [], 'tol', []);
 hist = zeros(opts.RecordHistory * 1024, 3);
 frames = struct('N', {}, 'size', {}, 'depth', {}, 'position', {}, ...
-    'axial', {}, 'id', {}, 'dK', {}, 'gamma', {});
+    'axial', {}, 'id', {}, 'dK', {}, 'gamma', {}, 'aspect', {}, 'tilt', {});
 lastA = [];
 lastId = [];
 Nc = 0;                            % cycles reached (finite even at arrest)
 while true
     nSteps = nSteps + 1;
     S = flpm.internal.coalesce(S);
-    [Y, A, cls] = flpm.internal.stressIntensity(S);
+    [Y, A, cls] = flpm.internal.stressIntensity(S, c.D);
     % interaction factor, re-evaluated when a crack has grown by more than
     % 2 Eta (1 %) of its size since the last evaluation
     if ~isequal(gRef.id, S.id) || any(abs(S.a - gRef.a) > gRef.tol)
@@ -124,9 +127,9 @@ while true
     T = S;
     T.a = S.a + rate * dN;
     T.ext = S.ext + rate * dN;
-    [YT, AT] = flpm.internal.stressIntensity(T);
+    [YT, AT] = flpm.internal.stressIntensity(T, c.D);
     YT = YT .* gam;
-    rateT = growthRates(T, YT, AT, sv, c, mat);
+    rateT = growthRates(T, YT, AT, s * field(T, c), c, mat);
     rate = 0.5 * (rate + rateT .* (rate > 0));
 
     S.a = S.a + rate * dN;
@@ -146,6 +149,9 @@ out.killer = S.id(k);
 out.nSteps = nSteps;
 out.final = struct('size', S.a * 1e3, 'depth', S.z * 1e3, ...
     'position', S.s * 1e3, 'axial', S.y * 1e3, 'extension', S.ext * 1e3, 'id', S.id);
+[bEnd, cEnd] = flpm.internal.shape(S);
+out.final.aspect = cEnd ./ bEnd;
+out.final.tilt = S.tilt * 180 / pi;
 if opts.RecordHistory
     h = hist(1:min(nSteps, size(hist, 1)), :);
     h = h(h(:,1) > 0, :);
@@ -160,8 +166,10 @@ end
 end
 
 function f = frame(S, N, gam)
+[b, c] = flpm.internal.shape(S);
 f = struct('N', N, 'size', S.a * 1e3, 'depth', S.z * 1e3, 'position', S.s * 1e3, ...
-    'axial', S.y * 1e3, 'id', S.id, 'dK', S.dK, 'gamma', gam);
+    'axial', S.y * 1e3, 'id', S.id, 'dK', S.dK, 'gamma', gam, ...
+    'aspect', c ./ b, 'tilt', S.tilt * 180 / pi);
 end
 
 % -------------------------------------------------------------------------
@@ -173,9 +181,11 @@ c.alpha = mat.alpha;
 c.res = opts.ResidualStress;
 c.field = [];
 c.sectionArea = Inf;
+c.D = Inf;                                             % bar diameter, m
 if isfield(opts, 'Body') && ~isempty(opts.Body)
     c.field = opts.Body.stressField;
     c.sectionArea = opts.Body.sectionArea * 1e-6;      % m^2
+    c.D = opts.Body.diameter * 1e-3;
 end
 a0  = (1/pi) * (mat.dKth_lc  / (k.Ysurface * mat.dSigma_e))^2;   % El Haddad
 a0e = (1/pi) * (mat.dKth_eff / (k.Ysurface * mat.dSigma_e))^2;
@@ -185,14 +195,8 @@ c.proximity = k.proximity;
 end
 
 function f = field(S, c)
-% Local stress relative to the nominal one at the centre of every defect
-% (1 without a body or stress field); compression (f <= 0) gives no range.
-if isempty(c.field)
-    f = ones(size(S.a));
-else
-    f = c.field(S.z * 1e3, S.s * 1e3, S.y * 1e3);
-    f = max(f(:) .* ones(size(S.a)), 0);
-end
+% Stress that drives every crack, relative to the nominal one.
+f = flpm.internal.localStress(S, c.field);
 end
 
 function [rate, active] = growthRates(S, Y, A, s, c, mat)
@@ -245,15 +249,16 @@ len(building) = min(len(building), c.l);
 dN = min(eta * len(g) ./ rate(g));
 
 r = S.a / sqrt(pi);
-vr = rate / sqrt(pi);
+vr = rate / sqrt(pi);              % upper bound of the front advance
 small = 0.01 * eta * r;
 n = numel(S.a);
+[b, cc, h] = flpm.internal.shape(S);
 if n > 1
     % distance to contact of the projections (link-up), which closes at
     % most at (dr1 + dr2)/dN; aligned planes only (flpm.internal.coalesce)
-    rr = r + r.';
-    gap = hypot(S.s - S.s.', S.z - S.z.') - rr;
-    aligned = abs(S.y - S.y.') <= rr;
+    rho = flpm.internal.polarRadius(b, cc, S.tilt, atan2(S.z - S.z.', S.s - S.s.'));
+    gap = hypot(S.s - S.s.', S.z - S.z.') - rho - rho.';
+    aligned = abs(S.y - S.y.') <= r + r.';
     v = vr + vr.';
     allow = 0.5 * gap + min(small, small.');
     mask = v > 0 & ~eye(n, 'logical') & gap > 0 & aligned;
@@ -261,14 +266,14 @@ if n > 1
         dN = min(dN, min(allow(mask) ./ v(mask)));
     end
 end
-% internal -> near-surface (r = z/(1 + 1/proximity)) and -> surface (r = z)
+% internal -> near-surface (h = z/(1 + 1/proximity)) and -> surface (h = z)
 for j = find(g & cls < 2).'
     if cls(j) == 0
         rStar = S.z(j) / (1 + 1/c.proximity);
     else
         rStar = S.z(j);
     end
-    dN = min(dN, (0.5 * (rStar - r(j)) + small(j)) / vr(j));
+    dN = min(dN, (0.5 * max(rStar - h(j), 0) + small(j)) / vr(j));
 end
 dN = min(max(dN, opts.MinStep), opts.MaxStep);
 end

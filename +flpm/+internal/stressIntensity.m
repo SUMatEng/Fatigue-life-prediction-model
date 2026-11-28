@@ -1,36 +1,75 @@
-function [Y, A, cls] = stressIntensity(S)
-%STRESSINTENSITY  Murakami sqrt(area) geometry of every defect (half-space).
-%   [Y, A, cls] = flpm.internal.stressIntensity(S)
+function [Y, A, cls, fw] = stressIntensity(S, D)
+%STRESSINTENSITY  Murakami sqrt(area) geometry of every defect.
+%   [Y, A, cls, fw] = flpm.internal.stressIntensity(S)      half-space
+%   [Y, A, cls, fw] = flpm.internal.stressIntensity(S, D)   round bar, diameter D (m)
 %   K = Y * sigma * sqrt(pi * A) with A the effective sqrt(area) (m).
 %
-%   Each defect is a disc of area S.a^2 (radius r = S.a/sqrt(pi)) in the
-%   plane normal to the load, centred at depth S.z below the free surface.
-%     surface-breaking  z <= r      A = sqrt(area of the disc below the
+%   Each defect is an ellipse of area S.a^2 in the plane normal to the
+%   load, centred at depth S.z below the free surface, with semi-axes
+%   b <= c and half-extents h (normal to the surface) and w (along it)
+%   from flpm.internal.shape; a disc has b = c = h = w = r.
+%     surface-breaking  z <= h      A = sqrt(area of the ellipse below the
 %                                       surface), Y = 0.65
-%     near-surface      z - r <= r/0.8  A = sqrt(pi r (z + r)/2), the
+%     near-surface      z - h <= h/0.8  A = sqrt(pi w (z + h)/2), the
 %                                       half-ellipse enclosing the defect
 %                                       and its ligament, Y = 0.65
-%     internal          otherwise   A = S.a, Y = 0.5
-%   No specimen dimension enters. cls: 0 internal, 1 near, 2 surface.
+%     internal          otherwise   A = S.a, Y = 0.5 phi
+%   cls: 0 internal, 1 near, 2 surface.
+%
+%   Aspect ratio. phi = (c/b)^(-1/4) (pi/2) / E(k), k^2 = 1 - (b/c)^2, is
+%   the largest K of the embedded elliptical crack (Irwin, end of the
+%   minor axis) relative to the disc of the same area: 1.09 at c/b = 2,
+%   1.00 at 5, 0.87 at 10. For surface and near-surface defects A is
+%   limited to sqrt(10) times the depth of the deepest point (Murakami's
+%   limit for shallow, wide cracks).
+%
+%   Finite section (D given). Y is multiplied by fw, the ratio of a
+%   round-bar solution to its small-crack limit, so that Murakami's
+%   factors remain the limit of small defects:
+%     surface, near-surface   Forman & Shivakumar (ASTM STP 905, 1986),
+%         F = 0.92 (2/pi) sec(B) sqrt(tan(B)/B) [0.752 + 2.02 x + 0.37 (1 - sin B)^3],
+%         x = depth of the deepest point / D, B = pi x / 2
+%     internal                Benthem & Koiter, penny crack in a round bar,
+%         fw = (1 + L/2 - 5 L^2/8 + 0.421 L^3) / ((1 + L) sqrt(1 - L)),
+%         L = r / z: the nearest free surface is taken as the wall of a
+%         bar around the crack (exact for a central crack, an upper
+%         estimate for an eccentric one; at most 1.06 before the crack
+%         becomes near-surface)
 k = flpm.internal.constants();
-r = S.a / sqrt(pi);
+[b, c, h, w] = flpm.internal.shape(S);
 z = S.z;
-surf = z <= r;
-near = ~surf & (z - r) <= r / k.proximity;
+surf = z <= h;
+near = ~surf & (z - h) <= h / k.proximity;
 
 A = S.a;
-Y = k.Yinternal * ones(size(A));
+ar = c ./ b;
+[~, E] = ellipke(1 - 1 ./ ar.^2);
+Y = k.Yinternal * ar.^(-0.25) .* (pi/2) ./ E;
 if any(surf)
-    rs = r(surf); zs = max(z(surf), -rs);
-    inside = rs.^2 .* acos(-zs ./ rs) + zs .* sqrt(max(rs.^2 - zs.^2, 0));
+    t = max(z(surf) ./ h(surf), -1);
+    inside = b(surf) .* c(surf) .* (acos(-t) + t .* sqrt(max(1 - t.^2, 0)));
     A(surf) = sqrt(inside);
     Y(surf) = k.Ysurface;
 end
 if any(near)
-    A(near) = sqrt(pi * r(near) .* (z(near) + r(near)) / 2);
+    A(near) = sqrt(pi * w(near) .* (z(near) + h(near)) / 2);
     Y(near) = k.Ysurface;
 end
+sn = surf | near;
+A(sn) = min(A(sn), sqrt(10) * (z(sn) + h(sn)));
 cls = zeros(size(A));
 cls(near) = 1;
 cls(surf) = 2;
+
+fw = ones(size(A));
+if nargin > 1 && isfinite(D)
+    x = min(max((z(sn) + h(sn)) / D, 1e-9), 0.9);
+    B = pi * x / 2;
+    F = 0.92 * (2/pi) * sec(B) .* sqrt(tan(B) ./ B) .* (0.752 + 2.02 * x + 0.37 * (1 - sin(B)).^3);
+    fw(sn) = F / (0.92 * (2/pi) * 1.122);
+    in = ~sn;
+    L = min(S.a(in) / sqrt(pi) ./ z(in), 0.95);
+    fw(in) = (1 + L/2 - 0.625 * L.^2 + 0.421 * L.^3) ./ ((1 + L) .* sqrt(1 - L));
+    Y = Y .* fw;
+end
 end

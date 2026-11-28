@@ -25,21 +25,27 @@ classdef FlpmBodyTest < matlab.unittest.TestCase
         end
 
         function axialBarEqualsHalfSpace(tc)
-            % under uniform stress the body only ends the calculation
+            % under uniform stress the body ends the calculation and adds a
+            % finite-section correction that is negligible at arrest
             B = flpm.body('roundBar', 'Diameter', 7, 'GaugeLength', 10);
             a = flpm.fatigueStrength(tc.set, tc.mat);
             b = flpm.fatigueStrength(tc.set, tc.mat, flpm.options('Body', B));
-            tc.verifyEqual(b.stress, a.stress, 'AbsTol', 0.2);
+            tc.verifyEqual(b.stress, a.stress, 'RelTol', 0.01);
+            tc.verifyLessThanOrEqual(b.stress, a.stress + 0.2);
         end
 
         function bendingScalesWithLocalStress(tc)
-            % one defect at theta = 0: strength = uniform strength / (rho/R)
+            % one defect at theta = 0: strength = uniform strength / f, with
+            % f between the stress at the centre and at the front nearest
+            % the surface of the arrested crack
             R = 3.5;
             d = flpm.defectSet(0.06, 0.5, 0);
             B = flpm.body('roundBar', 'Diameter', 2 * R, 'Loading', 'bending');
             a = flpm.fatigueStrength(d, tc.mat);
             b = flpm.fatigueStrength(d, tc.mat, flpm.options('Body', B));
-            tc.verifyEqual(b.stress, a.stress / (1 - 0.5 / R), 'RelTol', 2e-3);
+            r0 = 0.06 / sqrt(pi);
+            tc.verifyLessThan(b.stress, a.stress / (1 - 0.5 / R));
+            tc.verifyEqual(b.stress, a.stress / (1 - (0.5 - 2/3 * r0) / R), 'RelTol', 0.015);
             % the same defect on the compression side never grows
             dC = flpm.defectSet(0.06, 0.5, pi * R);
             r = flpm.fatigueLife(600, dC, tc.mat, flpm.options('Body', B));

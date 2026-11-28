@@ -189,9 +189,12 @@ w = [min(win(1), f.position(k) - R), max(win(2), f.position(k) + R), ...
 end
 
 function [x, y] = disc(f, i, th)
-r = f.size(i) / sqrt(pi);
-x = f.position(i) + r * cos(th);
-y = max(f.depth(i) + r * sin(th), 0);
+ar = 1; t = 0;
+if isfield(f, 'aspect') && ~isempty(f.aspect), ar = f.aspect(i); t = f.tilt(i) * pi / 180; end
+b = f.size(i) / sqrt(pi * ar);
+c = ar * b;
+x = f.position(i) + c * cos(t) * cos(th) - b * sin(t) * sin(th);
+y = max(f.depth(i) + c * sin(t) * cos(th) + b * cos(t) * sin(th), 0);
 end
 
 function drawCurve(ax, out, F, sel, link, cmap, upto)

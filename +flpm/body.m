@@ -7,6 +7,7 @@ function B = body(type, varargin)
 %   opts = flpm.options('Body', B);                  % use it in every calculation
 %
 %   set = B.fromCartesian(x, y, z, sqrtArea)         % XCT coordinates -> defect set
+%   set = B.fromCartesian(x, y, z, sqrtArea, 'Aspect', ar, 'Tilt', t)
 %   [x, y, z] = B.toCartesian(depth, position, axial)
 %
 %   Without a body the model is a half-space under uniform stress: defects
@@ -28,12 +29,17 @@ function B = body(type, varargin)
 %       sigma_max / (1 - crackArea / sectionArea) >= sigma0
 %       (status 'netSection'), so cracks cannot outgrow the section.
 %
-%   Approximations (see docs/MODEL.md, 3D body): the local stress is taken
-%   at the centre of each defect (no gradient over the crack); K uses the
-%   half-space geometry factors (no curvature or finite-width correction);
-%   in-plane distances between defects are measured in the unrolled
-%   (depth, position) plane, exact at the surface and too large by
-%   R/(R - depth) for deep defects.
+%     * the stress that drives each crack: the field is evaluated over
+%       the crack (centre and 2/3 of the way to its front, which is exact
+%       for a linear gradient), so it follows the crack as it grows;
+%     * a finite-section correction of K (Forman-Shivakumar for surface
+%       cracks, Benthem-Koiter for internal ones), as a ratio to the
+%       small-crack limit (flpm.internal.stressIntensity).
+%
+%   Approximations (see docs/MODEL.md, 3D body): in-plane distances
+%   between defects are measured in the unrolled (depth, position) plane,
+%   exact at the surface and too large by R/(R - depth) for deep defects;
+%   the finite-section correction is that of tension, also in bending.
 %
 %   Name-value pairs
 %     'Diameter'     mm (roundBar, required)
@@ -67,7 +73,7 @@ switch type
             error('flpm:body:loading', 'A half-space has uniform stress; give a ''StressField'' instead.');
         end
         B.stressField = [];
-        B.fromCartesian = @(x, y, z, a) flpm.defectSet(a, y, x, 'Axial', z);
+        B.fromCartesian = @(x, y, z, a, varargin) flpm.defectSet(a, y, x, 'Axial', z, varargin{:});
         B.toCartesian = @(dep, pos, ax) deal(pos, dep, ax);
     case 'roundBar'
         D = o.Diameter;
@@ -83,7 +89,7 @@ switch type
             case 'bending',          B.stressField = @(dep, pos, ax) (1 - dep / R) .* cos(pos / R);
             case 'rotatingBending',  B.stressField = @(dep, pos, ax) (1 - dep / R) + 0 * pos;
         end
-        B.fromCartesian = @(x, y, z, a) fromCyl(x, y, z, a, R);
+        B.fromCartesian = @(x, y, z, a, varargin) fromCyl(x, y, z, a, R, varargin{:});
         B.toCartesian = @(dep, pos, ax) toCyl(dep, pos, ax, R);
 end
 if ~isempty(o.StressField)
@@ -92,14 +98,14 @@ if ~isempty(o.StressField)
 end
 end
 
-function set = fromCyl(x, y, z, a, R)
+function set = fromCyl(x, y, z, a, R, varargin)
 % Cross-section coordinates relative to the bar axis.
 rho = hypot(x(:), y(:));
 if any(rho > R * 1.02)
     error('flpm:body:outside', ['Defect centres lie outside the bar (largest radius %.3f mm, ' ...
         'R = %.3f mm). Subtract the bar axis from x and y first.'], max(rho), R);
 end
-set = flpm.defectSet(a(:), max(R - rho, 0), R * atan2(y(:), x(:)), 'Axial', z(:));
+set = flpm.defectSet(a(:), max(R - rho, 0), R * atan2(y(:), x(:)), 'Axial', z(:), varargin{:});
 end
 
 function [x, y, z] = toCyl(dep, pos, ax, R)

@@ -9,10 +9,17 @@ function set = defectSet(sizeMm, depthMm, positionMm, varargin)
 %     position  position of the centre along the free surface, mm
 %               (only relative positions matter; scalar = all at one place)
 %     'Axial'   position along the load axis, mm (default: all in one plane)
+%     'Aspect'  aspect ratio of each defect in the plane normal to the load
+%               (long/short; default 1, a disc). The size stays the
+%               sqrt(area) of the defect.
+%     'Tilt'    angle of the long axis to the free surface, degrees
+%               (0 = parallel to the surface, 90 = pointing at it)
 %   NaN entries (padding of variable-length rows) are removed.
 ip = inputParser;
 ip.addParameter('Population', []);
 ip.addParameter('Axial', []);
+ip.addParameter('Aspect', []);
+ip.addParameter('Tilt', []);
 ip.parse(varargin{:});
 n = numel(sizeMm);
 v = {sizeMm(:), depthMm(:) .* ones(n, 1), positionMm(:) .* ones(n, 1)};
@@ -27,6 +34,14 @@ set = struct('size', v{1}(keep), 'depth', v{2}(keep), 'position', v{3}(keep));
 if ~isempty(ip.Results.Axial)
     y = ip.Results.Axial(:) .* ones(n, 1);
     set.axial = y(keep);
+end
+if ~isempty(ip.Results.Aspect)
+    q = ip.Results.Aspect(:) .* ones(n, 1);
+    set.aspect = q(keep);
+end
+if ~isempty(ip.Results.Tilt)
+    q = ip.Results.Tilt(:) .* ones(n, 1);
+    set.tilt = q(keep);
 end
 if ~isempty(ip.Results.Population)
     p = ip.Results.Population(:) .* ones(n, 1);

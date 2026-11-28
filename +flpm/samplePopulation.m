@@ -107,12 +107,23 @@ for j = 1:numel(pops)
     if strcmp(p.type, 'surface')
         sz = sqrt(2) * (p.shielding / Ys)^2 * sz;   % half-disc below the surface
     end
-    parts{j} = [sz, dep, pos, ax, repmat(j, n, 1)];
+    asp = ones(n, 1); tlt = zeros(n, 1);
+    if isfield(p, 'aspect') && ~isempty(p.aspect)
+        asp = flpm.internal.sampleDescriptor(p.aspect, n, [1 Inf], rs);
+    end
+    if isfield(p, 'tilt') && ~isempty(p.tilt)
+        tlt = flpm.internal.sampleDescriptor(p.tilt, n, [-Inf Inf], rs);
+    end
+    parts{j} = [sz, dep, pos, ax, repmat(j, n, 1), asp, tlt];
 end
 M = vertcat(parts{:});
-if isempty(M), M = zeros(0, 5); end
+if isempty(M), M = zeros(0, 7); end
 set = struct('size', M(:,1), 'depth', M(:,2), 'position', M(:,3), ...
     'axial', M(:,4), 'population', M(:,5));
+if any(M(:,6) ~= 1)
+    set.aspect = M(:,6);
+    set.tilt = M(:,7);
+end
 end
 
 function [dep, pos, ax] = clusteredLocations(p, mu, L, Lz, rs)
