@@ -167,7 +167,7 @@ F(Δa) = 1.1215 − (1.1215 − F0) exp(−Δa/λ)
 ```
 
 `profileValleys` computes λ for the valleys above the threshold by
-extending that crack alone (default 30 µm) and solving again. For equal
+extending that crack alone (default 15 µm, the scale of the closure build-up) and solving again. For equal
 valleys 160 µm apart, λ is 40 to 80 µm for depths of 20 to 80 µm. The
 crack that governs the fatigue limit extends by tens of micrometres
 before it arrests, so part of the shielding is lost before the arrest

@@ -2,7 +2,7 @@ function V = profileValleys(x, z, varargin)
 %FLPM.PROFILEVALLEYS  Valleys of a measured roughness profile and their shielding.
 %
 %   V = flpm.profileValleys(x, z)                 x, z in mm (z positive upwards)
-%   V = flpm.profileValleys(x, z, 'Cutoff', 0.8, 'Extension', 0.03)
+%   V = flpm.profileValleys(x, z, 'Cutoff', 0.8, 'Extension', 0.015)
 %
 %   Every valley of the profile is treated as an edge crack of its own
 %   depth at its own position, and its stress intensity is computed with
@@ -27,7 +27,7 @@ function V = profileValleys(x, z, varargin)
 %     'MinDepth'       valleys shallower than this are ignored, mm    [0.001]
 %     'Threshold'      depth above which the release is computed, mm
 %                      (default: the 75th percentile of the depths)
-%     'Extension'      crack extension for the release, mm; 0 = skip   [0.03]
+%     'Extension'      crack extension for the release, mm; 0 = skip  [0.015]
 %     'Elements'       elements per crack                                [10]
 %
 %   Output struct
@@ -54,7 +54,7 @@ ip.addParameter('Cutoff', 0.8);
 ip.addParameter('MinProminence', 0.001);
 ip.addParameter('MinDepth', 0.001);
 ip.addParameter('Threshold', []);
-ip.addParameter('Extension', 0.03);
+ip.addParameter('Extension', 0.015);
 ip.addParameter('Elements', 10);
 ip.parse(varargin{:});
 o = ip.Results;
