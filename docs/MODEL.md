@@ -264,11 +264,37 @@ opts = flpm.options('Body', B);
 * **Coordinates.** Load axis z, cross-section (x, y). A defect at radius ρ
   and angle θ has depth R − ρ, position Rθ along the circumference and
   axial position z. `B.toCartesian` inverts this.
-* **Stress field.** The stress range at a defect is Δσ·f(depth, position,
-  axial), taken at its centre: f = 1 (axial), (ρ/R)cos θ (plane bending;
+* **Stress field.** The nominal stress range is multiplied by
+  f(depth, position, axial): f = 1 (axial), (ρ/R)cos θ (plane bending;
   the compression side, f ≤ 0, does not grow), ρ/R (rotating bending), or
   any function handle, for example interpolated from an FE solution.
-  `flpm.weakestLink` integrates the same field in closed form.
+* **Stress over the crack.** For a penny crack of radius r in a linearly
+  varying stress, K at a front point equals that of a uniform stress
+  taken at 2/3 of the way from the centre to that point,
+  K = (2/π)√(πr)[σ_c + (2/3) g r cos θ] (Tada, Paris & Irwin). The driving
+  stress of a crack is therefore the largest of the field at its centre
+  and at the four points 2/3 of its half-extent towards the surface, away
+  from it and to either side (`flpm.internal.localStress`). It is
+  re-evaluated as the crack grows, so a crack growing up a gradient sees
+  the higher stress. Exact for a linear gradient over an internal disc,
+  an approximation for surface cracks and non-linear fields.
+  `flpm.weakestLink` still integrates the field at the defect centres.
+* **Finite section.** Y is multiplied by the ratio of a round-bar
+  solution to its small-crack limit, so Murakami's factors remain the
+  limit for small defects. Surface and near-surface cracks: Forman &
+  Shivakumar (ASTM STP 905, 1986),
+  F = 0.92 (2/π) sec B √(tan B / B) [0.752 + 2.02x + 0.37(1 − sin B)³],
+  B = πx/2, with x the depth of the deepest point over D (the function of
+  the published model). Internal cracks: Benthem & Koiter's penny crack
+  in a round bar, (1 + λ/2 − 5λ²/8 + 0.421λ³)/((1 + λ)√(1 − λ)), with
+  λ = r/z, i.e. the nearest free surface taken as the wall of a bar
+  around the crack; exact for a central crack, an upper estimate for an
+  eccentric one, and at most 1.06 before the crack becomes near-surface.
+  The correction is 0.3 % at a depth of 0.1 mm in a 7.3 mm bar and 33 %
+  at a quarter of the diameter: it does not change fatigue strengths
+  (arrest), it shortens finite lives and brings K to K_IC before the net
+  section yields. The Benthem–Koiter coefficients are quoted from memory
+  of the Tada handbook and have not been checked against the source.
 * **Net section.** The calculation ends at Kmax ≥ K_IC or when
   σ_max/(1 − A_crack/A_section) ≥ σ0, with A_crack the effective area of
   the largest crack. Cracks therefore cannot outgrow the section.
@@ -286,19 +312,57 @@ other defect.
 
 **Approximations, not yet 3D.**
 
-* Every crack is still a flat disc normal to the load axis, sized by
-  √area: no aspect ratio, tilt or front shape.
-* The local stress is taken at the defect centre. There is no gradient
-  over the crack and none over the arrest extension; with steep gradients
-  (notch roots) this is non-conservative for the onset and conservative
-  for arrest.
-* K uses the half-space factors (0.5, 0.65): no correction for the
-  curvature of the bar or for a finite ligament on the far side.
+* Every crack is flat and normal to the load axis; an elliptical front is
+  the only shape (below).
+* The finite-section correction is that of tension, also in bending,
+  where the correction of a deep crack is smaller.
 * In-plane distances between defects are measured in the unrolled
   (depth, position) plane. That is exact at the surface and too large by
   R/(R − depth) for deep defects, so interaction of deep pores is
   slightly underestimated.
 * The net-section check uses the nominal maximum stress, also in bending.
+
+## Aspect ratio
+
+A defect may carry an aspect ratio (long/short axis of its projection on
+the plane normal to the load) and a tilt (angle of the long axis to the
+free surface; 0 = lying along the surface, 90° = pointing at it):
+
+```
+set = flpm.defectSet(sqrtArea, depth, position, 'Aspect', ar, 'Tilt', t);
+pop = flpm.defectPopulation('volumetric', ..., 'Aspect', makedist(...), 'Tilt', makedist(...));
+```
+
+The size stays √area, so Murakami's parameter is unchanged; the shape
+enters in four places (`flpm.internal.shape`, `stressIntensity`).
+
+* **Internal defects.** Y = 0.5 φ, with φ = (c/b)^(−1/4) (π/2)/E(k),
+  k² = 1 − (b/c)², the largest K of the embedded elliptical crack (Irwin,
+  end of the minor axis) relative to the disc of the same area:
+  φ = 1.04, 1.09, 1.07, 1.00, 0.87 at c/b = 1.2, 2, 3, 5, 10. At equal
+  area the shape therefore changes K by less than 10 % up to c/b = 5,
+  which is the basis of the √area parameter.
+* **Surface rules.** The half-extent of the ellipse towards the surface
+  replaces the radius in the surface-breaking and near-surface rules
+  (ligament ≤ h/0.8), and the enclosing half-ellipse uses the two
+  extents. This is the larger effect: a defect pointing at the surface
+  becomes near-surface (Y 0.5 → 0.65, larger area) at a depth where the
+  same defect lying along the surface is internal. For surface and
+  near-surface defects the effective √area is limited to √10 times the
+  depth of the deepest point (Murakami's limit for shallow, wide cracks;
+  quoted from memory, to be checked against the source).
+* **Growth.** The front advances uniformly, so both semi-axes grow by the
+  same amount and the crack rounds as it grows (the aspect-ratio update
+  of the published model).
+* **Link-up.** Contact is tested along the line of centres with the
+  radius of each ellipse in that direction; the merged crack is the
+  ellipse inscribed in the containing rectangle (BS 7910), with its
+  aspect ratio and orientation.
+
+Not included: the interaction factor between neighbours uses the discs
+of equal area; surface-breaking defects (and roughness valleys) keep
+Y = 0.65 without a shape factor; `flpm.weakestLink` treats all defects
+as discs (use `flpm.monteCarlo` for populations with an aspect ratio).
 
 ## Termination
 
@@ -316,8 +380,9 @@ other defect.
 
 ## Removed relative to the 2023–2025 code
 
-* Specimen diameter, the Forman–Shivakumar and Alegre round-bar solutions,
-  and the net-section stress with eccentric bending.
+* The Alegre round-bar solution and the net-section stress with eccentric
+  bending. (The specimen diameter and the Forman–Shivakumar solution are
+  back as an optional body, see 3D body.)
 * The 1.0335 surface value and the 0.5/0.65 internal factor applied to the
   radius-based Alegre solution.
 * 'legacy' and 'paper' presets, the fminsearch solver, fixed 100-cycle

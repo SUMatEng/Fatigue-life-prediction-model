@@ -61,7 +61,7 @@ axial positions with `flpm.defectSet(size, depth, position, 'Axial', y)`.
 | `flpm.roughnessShielding` | Y_R and √area_R from Rv and RSm |
 | `flpm.fitGrowthLaw` | Calibrate the near-threshold growth law (air, or sealed/vacuum) from da/dN data |
 | `flpm.projectedArea` | √area on the plane normal to the load, from XCT projections or an ellipsoid |
-| `flpm.body` | 3D body: round bar, stress field (axial, bending, rotating bending, custom), net-section failure |
+| `flpm.body` | 3D body: round bar, stress field over each crack (axial, bending, rotating bending, custom), finite-section correction of K, net-section failure |
 | `flpm.plotBody` | 3D view of the defects and cracks in the body, with the cross-section at the governing crack (optional GIF) |
 | `flpm.plotProgression` | Visual of crack growth, interaction and link-up in the fracture plane, with crack size against cycles (optional GIF) |
 | `flpm.arrestMap`, `flpm.weakestLink` | Closed-form strength distribution P_s = exp(−Λ), stress fields, killer probabilities |

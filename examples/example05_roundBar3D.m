@@ -1,7 +1,9 @@
 %% Example 5 - A 3D round bar with pores and surface roughness
 % The body gives the defects 3D coordinates, a stress field and a finite
 % cross-section. Pores and roughness valleys are sampled over the
-% circumference and the gauge length and interact in the same set.
+% circumference and the gauge length and interact in the same set. The
+% pores are ellipses of random aspect ratio and orientation; the stress
+% is evaluated over each crack and K is corrected for the finite section.
 
 mat = flpm.material('Ti64-AB');
 B   = flpm.body('roundBar', 'Diameter', 7.3, 'GaugeLength', 10);     % axial loading
@@ -14,6 +16,8 @@ rough = flpm.defectPopulation('surface', ...
 pores = flpm.defectPopulation('volumetric', ...
     'Size',  makedist('Lognormal', 'mu', log(0.060), 'sigma', 0.20), ...
     'Depth', makedist('Gamma', 'a', 2.0, 'b', 0.12), 'DepthBounds', [0 3.6], ...
+    'Aspect', makedist('Uniform', 'lower', 1, 'upper', 3), ...     % long/short axis
+    'Tilt', makedist('Uniform', 'lower', 0, 'upper', 180), ...     % to the surface, degrees
     'CountPerArea', 0.5, 'Name', 'pores');
 
 % one bar: its defects, its strength, and how it fails just above it
