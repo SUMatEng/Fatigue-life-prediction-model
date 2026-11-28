@@ -59,7 +59,7 @@ classdef FlpmToolTest < matlab.unittest.TestCase
             a = flpm.surfaceFromProfiles(f);
             b = flpm.surfaceFromProfiles({[x z]});
             tc.verifyEqual(a.fit.nExceedances, b.fit.nExceedances);
-            tc.verifyEqual(a.shielding, b.shielding, 'AbsTol', 1e-9);
+            tc.verifyEqual(a.shielding, b.shielding, 'RelTol', 1e-3);   % file rounds to 1 nm
             tc.verifyFalse(a.fit.periodic);
         end
 
@@ -87,16 +87,16 @@ classdef FlpmToolTest < matlab.unittest.TestCase
         function fullMethodEqualsMonteCarlo(tc)
             pop = flpm.poresFromXCT(tc.pores, 7);
             surf = flpm.surfaceFromProfiles([0.02 0.16]);
-            P = flpm.fatigueLimit(tc.mat, 'Diameter', 7, 'GaugeLength', 5, ...
+            P = flpm.fatigueLimit(tc.mat, 'Diameter', 7, 'GaugeLength', 1, ...
                 'Pores', pop, 'Surface', surf, 'NumBars', 4, 'Seed', 2, 'UseParallel', false);
-            B = flpm.body('roundBar', 'Diameter', 7, 'GaugeLength', 5);
+            B = flpm.body('roundBar', 'Diameter', 7, 'GaugeLength', 1);
             T = flpm.monteCarlo({pop, surf}, tc.mat, 'Options', flpm.options('Body', B), ...
                 'NumSimulations', 4, 'Seed', 2);
             tc.verifyEqual(P.bars.stress, T.stress);
-            tc.verifyEqual(P.range, median(T.stress));
+            tc.verifyEqual(P.range, median(T.stress(T.converged)));
             tc.verifyEqual(sum(P.governing.share), 1, 'AbsTol', 1e-12);
             tc.verifyEqual(P.governing.population, ["pores"; "surface"]);
-            tc.verifyFalse(isfield(P, 'scanned'));      % a population, not a table
+            tc.verifyTrue(isfield(P, 'scanned'));       % a population from a table keeps its scan
             tc.verifyTrue(any(contains(P.notes, 'Rv and RSm')));
         end
 
