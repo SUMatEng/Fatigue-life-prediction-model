@@ -4,6 +4,14 @@ The `+flpm` package implements one model. There are no presets or
 switches for alternative physics; `flpm.options` holds only the loading
 (R, target life) and numerical settings. No specimen dimension enters.
 
+The user-facing tool is `flpm.fatigueLimit` (README): it builds the
+populations from an XCT pore table and roughness profiles
+(`flpm.poresFromXCT`, `flpm.surfaceFromProfiles`, both peaks over a
+threshold with an exponential excess), puts them in a round bar
+(`flpm.body`) and runs `flpm.monteCarlo` (`'full'`) or `flpm.weakestLink`
+(`'fast'`). It adds no physics to what is described below. Functions
+outside the fatigue-limit scope are in `flpm.extras`.
+
 ## Defects
 
 Each defect is idealised as a circular disc normal to the load (a pore

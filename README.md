@@ -16,7 +16,44 @@ Murakami √area framework, located by distance from the free surface, with no
 specimen diameter ([docs/MODEL.md](docs/MODEL.md)). The review of the earlier
 code is in [docs/REVIEW.md](docs/REVIEW.md).
 
-## Quick start
+## The tool: `flpm.fatigueLimit`
+
+One call predicts the fatigue limit of an LPBF bar, its scatter between
+nominally identical bars, and which kind of defect sets it:
+
+```matlab
+addpath('path/to/Fatigue-life-prediction-model')   % the folder containing +flpm
+
+% pores: one row per pore, mm, load axis z, bar axis at x = y = 0
+T = table(x, y, z, sqrtArea);                        % your XCT export, renamed
+
+flpm.fatigueLimit('Ti64-AN', 'Diameter', 7.3, 'GaugeLength', 10, ...
+    'Pores', T, ...
+    'Surface', {'sample23_0min.txt', 'sample24_0min.txt'}, ...  % Mahr profiles
+    'LoadRatio', 0.1, 'RunOut', 1e7)
+```
+
+prints the median limit (as amplitude, range and maximum stress), the
+10–90 % band, the share of bars set by pores and by the surface, the limit
+of the scanned pores as they are, and notes on what the prediction
+extrapolates. With an output argument it returns these as a struct.
+
+| Input | Forms |
+|---|---|
+| material | `'Ti64-AB'`, `'Ti64-AN'`, `'AlSi10Mg-AB'`, or `flpm.material(name, field, value, ...)` |
+| bar | `'Diameter'`, `'GaugeLength'` (mm), `'Loading'` (axial, bending, rotating bending), `'LoadRatio'`, `'RunOut'`, `'ResidualStress'` |
+| `'Pores'` | XCT table or `[x y z sqrtArea]` (→ `flpm.poresFromXCT`), or a population; `[]` = none |
+| `'Surface'` | profile files, `{[x z], ...}`, or `[Rv RSm]` (→ `flpm.surfaceFromProfiles`), or a population; `[]` = machined |
+| `'Method'` | `'full'` (default: Monte Carlo over bars with every mechanism) or `'fast'` (closed form, no interaction, pores as discs) |
+
+Both defect populations are described by their tail: the defects deeper
+or larger than a threshold (75th percentile by default), with an
+exponential excess. The model behind it is one model, without
+alternatives: see [docs/MODEL.md](docs/MODEL.md).
+
+## Building blocks
+
+The tool is built from the functions below, which can be used directly:
 
 ```matlab
 addpath('path/to/Fatigue-life-prediction-model')   % the folder containing +flpm
@@ -47,7 +84,7 @@ up when their projections touch (see docs/MODEL.md), and
 `'CountPerArea'` gives the count per mm² of surface. A measured set takes
 axial positions with `flpm.defectSet(size, depth, position, 'Axial', y)`.
 
-## Main functions
+## Building-block functions
 
 | Function | Purpose |
 |---|---|
@@ -61,14 +98,23 @@ axial positions with `flpm.defectSet(size, depth, position, 'Axial', y)`.
 | `flpm.roughnessShielding` | Y_R and √area_R from Rv and RSm |
 | `flpm.profileValleys` | Valleys of a measured profile with the shielding of each by its actual neighbours, and its release with crack growth |
 | `flpm.roughnessPopulation` | Surface population (peaks over threshold, measured shielding factors) from analysed profiles |
-| `flpm.extras.fitGrowthLaw` | Calibrate the near-threshold growth law (air, or sealed/vacuum) from da/dN data |
 | `flpm.projectedArea` | √area on the plane normal to the load, from XCT projections or an ellipsoid |
 | `flpm.body` | 3D body: round bar, stress field over each crack (axial, bending, rotating bending, custom), finite-section correction of K, net-section failure |
 | `flpm.plotBody` | 3D view of the defects and cracks in the body, with the cross-section at the governing crack (optional GIF) |
-| `flpm.extras.plotProgression` | Visual of crack growth, interaction and link-up in the fracture plane, with crack size against cycles (optional GIF) |
 | `flpm.arrestMap`, `flpm.weakestLink` | Closed-form strength distribution P_s = exp(−Λ), stress fields, killer probabilities |
 | `flpm.fitSN`, `flpm.compareSN` | Random fatigue-limit S–N fit (censored run-outs); test of the predicted limit |
 | `flpm.killerDistribution` | Predicted killer size/depth, KS tests vs fractography |
+
+## Extras (outside the fatigue-limit tool)
+
+Finite life, the internal environment, crack-progression plots and the
+location and dependence statistics are kept in `flpm.extras`. They still
+work, but `flpm.fatigueLimit` does not use them.
+
+| Function | Purpose |
+|---|---|
+| `flpm.extras.fitGrowthLaw` | Calibrate the near-threshold growth law (air, or sealed/vacuum) from da/dN data |
+| `flpm.extras.plotProgression` | Visual of crack growth, interaction and link-up in the fracture plane, with crack size against cycles (optional GIF) |
 | `flpm.extras.testDependence`, `flpm.extras.fitSizeDistribution`, `flpm.extras.bootstrapStrength` | Size–depth copula test, truncated size fits, bootstrap bands; `mat.dKth_cov` threshold scatter |
 | `flpm.extras.clustering` | Thomas cluster process for defect locations (`'Clustering'` of a population) |
 | `flpm.extras.fitClustering` | Fit κ, μ, σ to measured centres (Ripley's K, minimum contrast), G-test, mark tests |
