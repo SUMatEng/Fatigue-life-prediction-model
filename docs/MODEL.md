@@ -250,6 +250,56 @@ the stage above about 0.3 mm takes some 60 % of the life here; in a real
 specimen it would be cut short. The fatigue strength, an arrest step, is
 not affected.*
 
+## 3D body (round bar, stress field)
+
+By default the model is a half-space under uniform stress. A body makes
+it three-dimensional:
+
+```
+B    = flpm.body('roundBar', 'Diameter', 7.3, 'GaugeLength', 10, 'Loading', 'bending');
+set  = B.fromCartesian(x, y, z, sqrtArea);      % XCT centres relative to the bar axis
+opts = flpm.options('Body', B);
+```
+
+* **Coordinates.** Load axis z, cross-section (x, y). A defect at radius ρ
+  and angle θ has depth R − ρ, position Rθ along the circumference and
+  axial position z. `B.toCartesian` inverts this.
+* **Stress field.** The stress range at a defect is Δσ·f(depth, position,
+  axial), taken at its centre: f = 1 (axial), (ρ/R)cos θ (plane bending;
+  the compression side, f ≤ 0, does not grow), ρ/R (rotating bending), or
+  any function handle, for example interpolated from an FE solution.
+  `flpm.weakestLink` integrates the same field in closed form.
+* **Net section.** The calculation ends at Kmax ≥ K_IC or when
+  σ_max/(1 − A_crack/A_section) ≥ σ0, with A_crack the effective area of
+  the largest crack. Cracks therefore cannot outgrow the section.
+* **Sampling.** `flpm.monteCarlo` and `flpm.weakestLink` take the surface
+  length πD and the gauge length from the body.
+* **View.** `flpm.plotBody(out, B)` draws the bar with every defect on its
+  own plane and the cross-section at the governing crack, and writes a
+  GIF with `'Animate'`.
+
+Roughness is part of the same 3D set: valleys of a `'surface'` population
+are surface-breaking discs on the bar surface (Mater. Des. Eqs. 7–9,
+`flpm.roughnessShielding`), spread over the circumference and the gauge
+length, and they interact and link up with sub-surface pores like any
+other defect.
+
+**Approximations, not yet 3D.**
+
+* Every crack is still a flat disc normal to the load axis, sized by
+  √area: no aspect ratio, tilt or front shape.
+* The local stress is taken at the defect centre. There is no gradient
+  over the crack and none over the arrest extension; with steep gradients
+  (notch roots) this is non-conservative for the onset and conservative
+  for arrest.
+* K uses the half-space factors (0.5, 0.65): no correction for the
+  curvature of the bar or for a finite ligament on the far side.
+* In-plane distances between defects are measured in the unrolled
+  (depth, position) plane. That is exact at the surface and too large by
+  R/(R − depth) for deep defects, so interaction of deep pores is
+  slightly underestimated.
+* The net-section check uses the nominal maximum stress, also in bending.
+
 ## Termination
 
 * Failure is Kmax ≥ K_IC (Kmax = ΔK/(1 − R), shifted by any residual
@@ -258,8 +308,10 @@ not affected.*
   neighbour breaks the ligament. That is link-up, which growth reaches
   within a few increments, and not fracture of the part. Without this
   rule, the life jumped by about 8 % with the step size, depending on
-  whether a crack reached K_IC just before or just after linking. There is no net-section criterion,
-  since that needs a cross-section.
+  whether a crack reached K_IC just before or just after linking.
+* In a finite body (`flpm.body`, below) the bar also fails when the
+  net-section stress reaches σ0 (status `netSection`). The half-space has
+  no cross-section and no such criterion.
 * A run-out is either arrest of every crack, or N > 1.02 × the target life.
 
 ## Removed relative to the 2023–2025 code

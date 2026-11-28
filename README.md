@@ -39,7 +39,7 @@ T = flpm.monteCarlo({pores, rough}, mat, 'SurfaceLength', 22.9, ...
 median(T.stress)
 ```
 
-The model needs no specimen dimension. `SurfaceLength` is only the amount
+By default the model needs no specimen dimension (half-space, uniform stress). `flpm.options('Body', flpm.body('roundBar', 'Diameter', 7.3, 'GaugeLength', 10))` makes it a 3D bar: see docs/MODEL.md, 3D body, and examples/example05_roundBar3D.m. `SurfaceLength` is only the amount
 of free surface one simulation represents, i.e. the statistical sample size.
 `'AxialLength'` (gauge length, mm) spreads defects along the load axis.
 Flaws interact in 3D through a continuous K interaction factor and link
@@ -61,6 +61,8 @@ axial positions with `flpm.defectSet(size, depth, position, 'Axial', y)`.
 | `flpm.roughnessShielding` | Y_R and √area_R from Rv and RSm |
 | `flpm.fitGrowthLaw` | Calibrate the near-threshold growth law (air, or sealed/vacuum) from da/dN data |
 | `flpm.projectedArea` | √area on the plane normal to the load, from XCT projections or an ellipsoid |
+| `flpm.body` | 3D body: round bar, stress field (axial, bending, rotating bending, custom), net-section failure |
+| `flpm.plotBody` | 3D view of the defects and cracks in the body, with the cross-section at the governing crack (optional GIF) |
 | `flpm.plotProgression` | Visual of crack growth, interaction and link-up in the fracture plane, with crack size against cycles (optional GIF) |
 | `flpm.arrestMap`, `flpm.weakestLink` | Closed-form strength distribution P_s = exp(−Λ), stress fields, killer probabilities |
 | `flpm.fitSN`, `flpm.compareSN` | Random fatigue-limit S–N fit (censored run-outs); test of the predicted limit |
