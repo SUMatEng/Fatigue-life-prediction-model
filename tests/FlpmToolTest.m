@@ -43,7 +43,7 @@ classdef FlpmToolTest < matlab.unittest.TestCase
         function periodicSurface(tc)
             pop = flpm.surfaceFromProfiles([0.02 0.16]);
             tc.verifyEqual(pop.shielding, flpm.roughnessShielding(0.02, 0.16));
-            tc.verifyEqual(pop.countPerArea, (1 / 0.16) / (2 * 10 * 0.02), 'RelTol', 1e-12);
+            tc.verifyEqual(pop.countPerArea, 0.25 * (1 / 0.16) / (2 * 10 * 0.02), 'RelTol', 1e-12);
             tc.verifyTrue(pop.fit.periodic);
         end
 
@@ -102,7 +102,7 @@ classdef FlpmToolTest < matlab.unittest.TestCase
 
         function notesFlagExtrapolation(tc)
             P = flpm.fatigueLimit(tc.mat, 'Diameter', 6, 'GaugeLength', 20, ...
-                'Pores', tc.pores, 'ScanDiameter', 7, 'Method', 'fast');
+                'Pores', tc.pores, 'ScanDiameter', 7, 'NumBars', 1, 'UseParallel', false);
             tc.verifyTrue(any(contains(P.notes, 'measured in a 7 mm bar')));
             tc.verifyTrue(any(contains(P.notes, 'fitted tail')));
             tc.verifyEqual(P.inputs.populations{1}.depthBounds, [0 3]);

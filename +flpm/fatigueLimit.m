@@ -43,9 +43,15 @@ function P = fatigueLimit(material, varargin)
 %                       every mechanism;
 %                       'fast': closed form (weakest link) without
 %                       interaction, with pores as discs        ['full']
-%     'NumBars'         simulated bars ('full')                        [200]
+%     'NumBars'         simulated bars ('full')                        [100]
 %     'Seed'            random seed                                       [0]
 %     'UseParallel'     use an open parallel pool                      [true]
+%
+%   Run time: 'full' solves the strength of every simulated bar with all
+%   its defects interacting, from seconds to about half a minute per bar
+%   with 1000-2000 defects; open a pool (parpool) first. 'fast' tabulates
+%   the strength of a single defect once (about 3 minutes without a pool)
+%   and is then instantaneous.
 %
 %   Output struct (stresses in MPa)
 %     amplitude, range, maxStress   median fatigue limit as stress
@@ -77,7 +83,7 @@ ip.addParameter('LoadRatio', 0.1, @(x) isscalar(x) && x < 1);
 ip.addParameter('RunOut', 1e7, @(x) isscalar(x) && x > 0);
 ip.addParameter('ResidualStress', [], @(x) isempty(x) || isa(x, 'function_handle'));
 ip.addParameter('Method', 'full');
-ip.addParameter('NumBars', 200, @(x) isscalar(x) && x >= 1);
+ip.addParameter('NumBars', 100, @(x) isscalar(x) && x >= 1);
 ip.addParameter('Seed', 0);
 ip.addParameter('UseParallel', true);
 ip.parse(varargin{:});

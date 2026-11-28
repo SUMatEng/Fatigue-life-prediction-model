@@ -14,7 +14,10 @@ function pop = surfaceFromProfiles(profiles, varargin)
 %     * [Rv RSm], mm: mean valley depth and mean spacing only. Every
 %       valley then has depth Rv and the periodic-notch shielding of
 %       Murakami (flpm.roughnessShielding). This cannot tell surfaces
-%       with the same Rv and RSm apart and is the weaker route.
+%       with the same Rv and RSm apart and is the weaker route. As in
+%       the profile route, where only the deepest quarter of the valleys
+%       enters, a quarter of the valleys (one per 4 RSm of profile) are
+%       placed: the shielding by the others is already in Y_R.
 %
 %   From profiles, every valley is an edge crack of its depth, shielded by
 %   its actual neighbours (flpm.profileValleys); the valleys deeper than
@@ -77,7 +80,7 @@ if isnan(YR)
     error('flpm:surfaceFromProfiles:input', 'Rv/RSm = %.3g is outside Murakami''s range.', Rv / RSm);
 end
 ar = o.ValleyAspect;
-perArea = (1 / RSm) / (2 * ar * Rv);
+perArea = 0.25 * (1 / RSm) / (2 * ar * Rv);
 pop = flpm.defectPopulation('surface', 'Size', Rv, 'ShieldingFactor', YR, ...
     'ValleyAspect', ar, 'CountPerArea', perArea, 'Name', o.Name);
 pop.fit = struct('periodic', true, 'Rv', Rv, 'RSm', RSm, 'medianF', YR, ...
