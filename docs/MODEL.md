@@ -287,9 +287,8 @@ opts = flpm.options('Body', B);
   B = πx/2, with x the depth of the deepest point over D (the function of
   the published model). Internal cracks: Benthem & Koiter's penny crack
   in a round bar, (1 + λ/2 − 5λ²/8 + 0.421λ³)/((1 + λ)√(1 − λ)), with
-  λ = r/z, i.e. the nearest free surface taken as the wall of a bar
-  around the crack; exact for a central crack, an upper estimate for an
-  eccentric one, and at most 1.06 before the crack becomes near-surface.
+  λ = 2r/D (exact for a central crack; the proximity of an internal crack
+  to the free surface is left to Murakami's near-surface rule).
   The correction is 0.3 % at a depth of 0.1 mm in a 7.3 mm bar and 33 %
   at a quarter of the diameter: it does not change fatigue strengths
   (arrest), it shortens finite lives and brings K to K_IC before the net

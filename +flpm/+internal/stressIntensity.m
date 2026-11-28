@@ -31,10 +31,9 @@ function [Y, A, cls, fw] = stressIntensity(S, D)
 %         x = depth of the deepest point / D, B = pi x / 2
 %     internal                Benthem & Koiter, penny crack in a round bar,
 %         fw = (1 + L/2 - 5 L^2/8 + 0.421 L^3) / ((1 + L) sqrt(1 - L)),
-%         L = r / z: the nearest free surface is taken as the wall of a
-%         bar around the crack (exact for a central crack, an upper
-%         estimate for an eccentric one; at most 1.06 before the crack
-%         becomes near-surface)
+%         L = 2 r / D (exact for a central crack). Proximity of an
+%         internal crack to the free surface is not part of this
+%         correction; it is Murakami's near-surface rule above.
 k = flpm.internal.constants();
 [b, c, h, w] = flpm.internal.shape(S);
 z = S.z;
@@ -68,7 +67,7 @@ if nargin > 1 && isfinite(D)
     F = 0.92 * (2/pi) * sec(B) .* sqrt(tan(B) ./ B) .* (0.752 + 2.02 * x + 0.37 * (1 - sin(B)).^3);
     fw(sn) = F / (0.92 * (2/pi) * 1.122);
     in = ~sn;
-    L = min(S.a(in) / sqrt(pi) ./ z(in), 0.95);
+    L = min(2 * S.a(in) / sqrt(pi) / D, 0.95);
     fw(in) = (1 + L/2 - 0.625 * L.^2 + 0.421 * L.^3) ./ ((1 + L) .* sqrt(1 - L));
     Y = Y .* fw;
 end
