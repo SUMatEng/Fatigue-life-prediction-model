@@ -79,11 +79,11 @@ classdef FlpmShapeTest < matlab.unittest.TestCase
             tc.verifyEqual(fw(1), 1, 'AbsTol', 2e-3);            % small crack: Murakami
             tc.verifyEqual(fw(2), 1.332, 'AbsTol', 2e-3);        % depth/D = 0.25
             tc.verifyEqual(Y(2), 0.65 * fw(2), 'RelTol', 1e-12);
-            % central penny crack of half the bar radius (Benthem-Koiter)
-            S = flpm.internal.prepareState(flpm.defectSet(2 * sqrt(pi), 4, 0));
+            % central penny crack, r/R = 0.375 (Benthem-Koiter)
+            S = flpm.internal.prepareState(flpm.defectSet(1.5 * sqrt(pi), 4, 0));
             [~, ~, cls, fw] = flpm.internal.stressIntensity(S, D);
             tc.verifyEqual(cls, 0);
-            tc.verifyEqual(fw, 1.0808, 'AbsTol', 1e-3);
+            tc.verifyEqual(fw, 1.0320, 'AbsTol', 1e-3);
             % no correction in a half-space
             [~, ~, ~, fw] = flpm.internal.stressIntensity(S);
             tc.verifyEqual(fw, 1);
