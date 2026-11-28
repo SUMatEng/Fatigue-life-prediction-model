@@ -1,7 +1,7 @@
 function D = testDependence(sz, depth)
 %FLPM.TESTDEPENDENCE  Test size-depth dependence and fit a copula.
 %
-%   D = flpm.testDependence(sqrtArea, depth)
+%   D = flpm.extras.testDependence(sqrtArea, depth)
 %   pop = flpm.defectPopulation('volumetric', ..., 'Copula', D)   % if warranted
 %
 %   Rank correlations (Spearman, Kendall) with their p-values, and maximum-

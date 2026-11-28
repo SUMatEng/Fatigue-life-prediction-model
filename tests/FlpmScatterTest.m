@@ -66,7 +66,7 @@ classdef FlpmScatterTest < matlab.unittest.TestCase
             x = exp(log(0.03) + 0.5 * randn(rs, 4000, 1));
             u = 0.03;
             x = x(x > u);
-            F = flpm.fitSizeDistribution(x, 'Lognormal', 'DetectionLimit', u);
+            F = flpm.extras.fitSizeDistribution(x, 'Lognormal', 'DetectionLimit', u);
             tc.verifyEqual(F.dist.mu, log(0.03), 'AbsTol', 0.08);
             tc.verifyEqual(F.dist.sigma, 0.5, 'RelTol', 0.1);
             tc.verifyGreaterThan(F.naive.mu, log(0.03) + 0.2);       % biased
@@ -76,10 +76,10 @@ classdef FlpmScatterTest < matlab.unittest.TestCase
         function dependenceTest(tc)
             rs = RandStream('mrg32k3a', 'Seed', 5);
             z = randn(rs, 300, 2);
-            Di = flpm.testDependence(z(:, 1), z(:, 2));
+            Di = flpm.extras.testDependence(z(:, 1), z(:, 2));
             tc.verifyGreaterThan(Di.spearman(2), 0.01);
             Z = z * chol([1 0.7; 0.7 1]);
-            Dd = flpm.testDependence(exp(Z(:, 1)), Z(:, 2));
+            Dd = flpm.extras.testDependence(exp(Z(:, 1)), Z(:, 2));
             tc.verifyTrue(Dd.warranted);
             tc.verifyEqual(Dd.gaussian.rho, 0.7, 'AbsTol', 0.07);
             p = flpm.defectPopulation('volumetric', 'Size', 0.05, 'Depth', 1, 'Count', 2, 'Copula', Dd);
@@ -94,7 +94,7 @@ classdef FlpmScatterTest < matlab.unittest.TestCase
                 'mu', mean(log(t.size)), 'sigma', std(log(t.size))), 'Depth', ...
                 makedist('Uniform', 'lower', 0, 'upper', max(t.depth)), 'Count', 8, ...
                 'SizeBounds', [0.012 0.35]);
-            B = flpm.bootstrapStrength(data, build, tc.mat, 'SurfaceLength', 10, ...
+            B = flpm.extras.bootstrapStrength(data, build, tc.mat, 'SurfaceLength', 10, ...
                 'NumBootstrap', 20, 'Seed', 1, 'Map', tc.map);
             tc.verifySize(B.replicates, [20 3]);
             tc.verifyTrue(all(B.ci95(1, :) <= B.estimate + 1 & B.ci95(2, :) >= B.estimate - 1));

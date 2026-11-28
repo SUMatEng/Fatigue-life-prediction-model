@@ -1,8 +1,8 @@
 function B = bootstrapStrength(data, build, mat, varargin)
 %FLPM.BOOTSTRAPSTRENGTH  Confidence bands of the strength from the defect data.
 %
-%   B = flpm.bootstrapStrength(data, build, mat, 'SurfaceLength', L)
-%   B = flpm.bootstrapStrength(..., 'NumBootstrap', 200, 'Seed', 1, ...
+%   B = flpm.extras.bootstrapStrength(data, build, mat, 'SurfaceLength', L)
+%   B = flpm.extras.bootstrapStrength(..., 'NumBootstrap', 200, 'Seed', 1, ...
 %                              'AxialLength', Lz, 'Quantiles', [0.1 0.5 0.9])
 %
 %   data   table (or matrix) of measured defects, one row per defect

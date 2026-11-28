@@ -13,7 +13,7 @@ function opts = options(varargin)
 %   'MaxStep', 'MinStep'  bounds on the increment (cycles)       [1e4, 1]
 %   'StressTol'      stress tolerance of the strength solver (MPa)  [0.05]
 %   'RecordHistory'  keep N, a_max, number of defects and crack
-%                    snapshots (for flpm.plotProgression)      [false]
+%                    snapshots (for flpm.extras.plotProgression)      [false]
 %   'ResidualStress' residual stress normal to the crack plane (MPa,
 %                    tensile positive) as a function of depth below the
 %                    free surface (mm), e.g. @(z) -400*exp(-z/0.1);

@@ -61,17 +61,17 @@ axial positions with `flpm.defectSet(size, depth, position, 'Axial', y)`.
 | `flpm.roughnessShielding` | Y_R and √area_R from Rv and RSm |
 | `flpm.profileValleys` | Valleys of a measured profile with the shielding of each by its actual neighbours, and its release with crack growth |
 | `flpm.roughnessPopulation` | Surface population (peaks over threshold, measured shielding factors) from analysed profiles |
-| `flpm.fitGrowthLaw` | Calibrate the near-threshold growth law (air, or sealed/vacuum) from da/dN data |
+| `flpm.extras.fitGrowthLaw` | Calibrate the near-threshold growth law (air, or sealed/vacuum) from da/dN data |
 | `flpm.projectedArea` | √area on the plane normal to the load, from XCT projections or an ellipsoid |
 | `flpm.body` | 3D body: round bar, stress field over each crack (axial, bending, rotating bending, custom), finite-section correction of K, net-section failure |
 | `flpm.plotBody` | 3D view of the defects and cracks in the body, with the cross-section at the governing crack (optional GIF) |
-| `flpm.plotProgression` | Visual of crack growth, interaction and link-up in the fracture plane, with crack size against cycles (optional GIF) |
+| `flpm.extras.plotProgression` | Visual of crack growth, interaction and link-up in the fracture plane, with crack size against cycles (optional GIF) |
 | `flpm.arrestMap`, `flpm.weakestLink` | Closed-form strength distribution P_s = exp(−Λ), stress fields, killer probabilities |
 | `flpm.fitSN`, `flpm.compareSN` | Random fatigue-limit S–N fit (censored run-outs); test of the predicted limit |
 | `flpm.killerDistribution` | Predicted killer size/depth, KS tests vs fractography |
-| `flpm.testDependence`, `flpm.fitSizeDistribution`, `flpm.bootstrapStrength` | Size–depth copula test, truncated size fits, bootstrap bands; `mat.dKth_cov` threshold scatter |
-| `flpm.clustering` | Thomas cluster process for defect locations (`'Clustering'` of a population) |
-| `flpm.fitClustering` | Fit κ, μ, σ to measured centres (Ripley's K, minimum contrast), G-test, mark tests |
+| `flpm.extras.testDependence`, `flpm.extras.fitSizeDistribution`, `flpm.extras.bootstrapStrength` | Size–depth copula test, truncated size fits, bootstrap bands; `mat.dKth_cov` threshold scatter |
+| `flpm.extras.clustering` | Thomas cluster process for defect locations (`'Clustering'` of a population) |
+| `flpm.extras.fitClustering` | Fit κ, μ, σ to measured centres (Ripley's K, minimum contrast), G-test, mark tests |
 
 The model is described in [docs/MODEL.md](docs/MODEL.md). Examples are in
 `examples/`, and tests in `tests/` (`runtests('tests')`).

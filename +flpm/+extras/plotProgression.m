@@ -2,9 +2,9 @@ function fig = plotProgression(out, varargin)
 %FLPM.PLOTPROGRESSION  Show how the cracks grow, interact and link up.
 %
 %   r   = flpm.fatigueLife(dSigma, defects, mat, flpm.options('RecordHistory', true));
-%   fig = flpm.plotProgression(r)
-%   fig = flpm.plotProgression(r, 'Frames', 5, 'Window', [s0 s1 z0 z1])
-%   flpm.plotProgression(r, 'Animate', 'progression.gif')
+%   fig = flpm.extras.plotProgression(r)
+%   fig = flpm.extras.plotProgression(r, 'Frames', 5, 'Window', [s0 s1 z0 z1])
+%   flpm.extras.plotProgression(r, 'Animate', 'progression.gif')
 %
 %   Left: the fracture plane (normal to the load), position along the
 %   surface against depth below it, with the free surface at depth 0. Each
@@ -42,7 +42,7 @@ function fig = plotProgression(out, varargin)
 %   See also flpm.fatigueLife, flpm.options.
 
 ip = inputParser;
-ip.FunctionName = 'flpm.plotProgression';
+ip.FunctionName = 'flpm.extras.plotProgression';
 ip.addParameter('Frames', []);
 ip.addParameter('Window', []);
 ip.addParameter('Animate', '');

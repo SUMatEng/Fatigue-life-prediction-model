@@ -13,7 +13,7 @@ classdef FlpmClusteringTest < matlab.unittest.TestCase
         end
 
         function clusteredCountAndBounds(tc)
-            c = flpm.clustering('MeanClusterSize', 5, 'Spread', [0.05 0.2]);
+            c = flpm.extras.clustering('MeanClusterSize', 5, 'Spread', [0.05 0.2]);
             p = flpm.defectPopulation('volumetric', 'Size', 0.05, ...
                 'Depth', makedist('Exponential', 'mu', 0.5), ...
                 'CountPerArea', 2, 'CountModel', 'poisson', 'Clustering', c);
@@ -30,7 +30,7 @@ classdef FlpmClusteringTest < matlab.unittest.TestCase
             tc.verifyNumElements(s2.size, 12);
             % one cluster holding every defect
             p3 = flpm.defectPopulation('volumetric', 'Size', 0.05, 'Depth', 1, ...
-                'Count', 9, 'Clustering', flpm.clustering('MeanClusterSize', 9, 'Spread', 0.1));
+                'Count', 9, 'Clustering', flpm.extras.clustering('MeanClusterSize', 9, 'Spread', 0.1));
             s3 = flpm.samplePopulation(p3, 'simulation', 1, 'SurfaceLength', 10, 'AxialLength', 2);
             tc.verifySize(s3.position, [9 1]);
         end
@@ -39,7 +39,7 @@ classdef FlpmClusteringTest < matlab.unittest.TestCase
             base = {'Size', 0.05, 'Depth', 1, 'Count', 200};
             p0 = flpm.defectPopulation('volumetric', base{:});
             p1 = flpm.defectPopulation('volumetric', base{:}, 'Clustering', ...
-                flpm.clustering('MeanClusterSize', 10, 'Spread', 0.05));
+                flpm.extras.clustering('MeanClusterSize', 10, 'Spread', 0.05));
             d = zeros(1, 2); P = {p0, p1};
             for k = 1:2
                 s = flpm.samplePopulation(P{k}, 'simulation', 1, 'SurfaceLength', 50, ...
@@ -59,7 +59,7 @@ classdef FlpmClusteringTest < matlab.unittest.TestCase
             k = poissinv(rand(rs, np, 1), mu);
             X = repelem(P, k, 1) + sig * randn(rs, sum(k), 2);
             X = X(all(X >= 0 & X <= Lb, 2), :);
-            f = flpm.fitClustering(X, 'Box', [0 0; Lb Lb], 'RMax', 1, 'NumSimulations', 99);
+            f = flpm.extras.fitClustering(X, 'Box', [0 0; Lb Lb], 'RMax', 1, 'NumSimulations', 99);
             tc.verifyEqual(f.kappa, kappa, 'RelTol', 0.3);
             tc.verifyEqual(f.mu, mu, 'RelTol', 0.3);
             tc.verifyEqual(f.sigma, sig, 'RelTol', 0.2);
@@ -70,7 +70,7 @@ classdef FlpmClusteringTest < matlab.unittest.TestCase
         function poissonDataGivesWeakClustering(tc)
             rs = RandStream('mrg32k3a', 'Seed', 5);
             X = 10 * rand(rs, 400, 2);
-            f = flpm.fitClustering(X, 'Box', [0 0; 10 10], 'RMax', 1.5, 'NumSimulations', 19);
+            f = flpm.extras.fitClustering(X, 'Box', [0 0; 10 10], 'RMax', 1.5, 'NumSimulations', 19);
             % K of CSR: the cluster term is negligible over the fitted range
             big = f.K.r >= 0.5;
             tc.verifyLessThan(max(abs(f.K.Khat(big) - pi * f.K.r(big).^2) ./ (pi * f.K.r(big).^2)), 0.15);
@@ -86,7 +86,7 @@ classdef FlpmClusteringTest < matlab.unittest.TestCase
             k = poissinv(rand(rs, np, 1), mu);
             X = repelem(P, k, 1) + [sp sp sa] .* randn(rs, sum(k), 3);
             X = X(hypot(X(:,1), X(:,2)) <= R & X(:,3) >= 0 & X(:,3) <= h, :);
-            f = flpm.fitClustering(X, 'Cylinder', [R 0 h], 'RMax', 0.8, 'NumSimulations', 9);
+            f = flpm.extras.fitClustering(X, 'Cylinder', [R 0 h], 'RMax', 0.8, 'NumSimulations', 9);
             tc.verifyEqual(f.sigma(1), sp, 'RelTol', 0.25);
             tc.verifyEqual(f.sigma(2), sa, 'RelTol', 0.25);
             tc.verifyEqual(f.mu, mu, 'RelTol', 0.35);
@@ -94,7 +94,7 @@ classdef FlpmClusteringTest < matlab.unittest.TestCase
             Y = []; while size(Y,1) < 600
                 y = 2*R*rand(rs, 800, 2) - R; Y = [Y; y(hypot(y(:,1), y(:,2)) <= R, :)]; %#ok<AGROW>
             end
-            g = flpm.fitClustering(Y(1:600, :), 'Disc', R, 'RMax', 1.5, 'NumSimulations', 9);
+            g = flpm.extras.fitClustering(Y(1:600, :), 'Disc', R, 'RMax', 1.5, 'NumSimulations', 9);
             tc.verifyEqual(g.K.Khat(end), pi * 1.5^2, 'RelTol', 0.15);
         end
 
@@ -109,8 +109,8 @@ classdef FlpmClusteringTest < matlab.unittest.TestCase
                 X = [X; y(keep, :)]; %#ok<AGROW>
             end
             X = X(1:500, :);
-            fh = flpm.fitClustering(X, 'Cylinder', [R 0 h], 'RMax', 0.8, 'NumSimulations', 39);
-            fi = flpm.fitClustering(X, 'Cylinder', [R 0 h], 'RMax', 0.8, 'NumSimulations', 39, ...
+            fh = flpm.extras.fitClustering(X, 'Cylinder', [R 0 h], 'RMax', 0.8, 'NumSimulations', 39);
+            fi = flpm.extras.fitClustering(X, 'Cylinder', [R 0 h], 'RMax', 0.8, 'NumSimulations', 39, ...
                 'Intensity', 'radial');
             tc.verifyLessThan(fh.pPoisson, 0.05);          % homogeneous null rejected
             tc.verifyGreaterThan(fi.pPoisson, 0.05);       % inhomogeneous null not rejected
@@ -122,14 +122,14 @@ classdef FlpmClusteringTest < matlab.unittest.TestCase
             rs = RandStream('mrg32k3a', 'Seed', 7);
             X = 10 * rand(rs, 300, 2);
             s = X(:, 1) + 0.5 * randn(rs, 300, 1);      % size trends with x
-            f = flpm.fitClustering(X, 'Box', [0 0; 10 10], 'Sizes', s, 'Depth', X(:, 1), ...
+            f = flpm.extras.fitClustering(X, 'Box', [0 0; 10 10], 'Sizes', s, 'Depth', X(:, 1), ...
                 'NumSimulations', 9, 'NumPermutations', 199);
             tc.verifyLessThan(f.marks.pNN, 0.01);
             tc.verifyGreaterThan(f.marks.depthRho, 0.8);
         end
 
         function invalidClustering(tc)
-            tc.verifyError(@() flpm.clustering('Spread', 0.1), 'flpm:clustering:input');
+            tc.verifyError(@() flpm.extras.clustering('Spread', 0.1), 'flpm:clustering:input');
             tc.verifyError(@() flpm.defectPopulation('volumetric', 'Size', 0.05, ...
                 'Depth', 1, 'Count', 3, 'Clustering', struct('a', 1)), ...
                 'flpm:population:clustering');

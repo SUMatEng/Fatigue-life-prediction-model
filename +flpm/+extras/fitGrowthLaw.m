@@ -1,9 +1,9 @@
 function G = fitGrowthLaw(dK, dadN, varargin)
 %FLPM.FITGROWTHLAW  Calibrate the near-threshold NASGRO law from da/dN data.
 %
-%   G = flpm.fitGrowthLaw(dK, dadN)                      % long cracks, R = 0.1
-%   G = flpm.fitGrowthLaw(dK, dadN, 'LoadRatio', R, 'Material', mat)
-%   G = flpm.fitGrowthLaw(dK, dadN, 'Closure', false)   % vacuum / internal
+%   G = flpm.extras.fitGrowthLaw(dK, dadN)                      % long cracks, R = 0.1
+%   G = flpm.extras.fitGrowthLaw(dK, dadN, 'LoadRatio', R, 'Material', mat)
+%   G = flpm.extras.fitGrowthLaw(dK, dadN, 'Closure', false)   % vacuum / internal
 %   mat.sealed = G.sealed;                               % use for internal cracks
 %
 %   Fits the growth law of the model to measured (dK, da/dN) pairs
@@ -34,7 +34,7 @@ function G = fitGrowthLaw(dK, dadN, varargin)
 %   See also flpm.material, flpm.fatigueLife.
 
 ip = inputParser;
-ip.FunctionName = 'flpm.fitGrowthLaw';
+ip.FunctionName = 'flpm.extras.fitGrowthLaw';
 ip.addParameter('LoadRatio', 0.1);
 ip.addParameter('Material', []);
 ip.addParameter('Closure', true);

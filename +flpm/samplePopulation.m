@@ -24,7 +24,7 @@ function sets = samplePopulation(pops, nSim, varargin)
 %   sqrt(area) = (Y_R/0.65)^2 Rv, so that K = Y_R s sqrt(pi Rv).
 %
 %   Populations with 'Clustering' place defects by a Thomas process
-%   (flpm.clustering): cluster centres uniform along the surface and the
+%   (flpm.extras.clustering): cluster centres uniform along the surface and the
 %   axis, at depths from 'ParentDepth' (default the population's 'Depth');
 %   Gaussian offsets; positions wrap around the surface length and the
 %   axial length (periodic sample), depths are reflected at the surface.

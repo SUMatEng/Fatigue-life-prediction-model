@@ -1,8 +1,8 @@
 function c = clustering(varargin)
 %FLPM.CLUSTERING  Thomas (Neyman-Scott) cluster process for defect locations.
 %
-%   c = flpm.clustering('MeanClusterSize', mu, 'Spread', sigma)
-%   c = flpm.clustering('MeanClusterSize', mu, 'Spread', [sigmaPlane sigmaAxial], ...
+%   c = flpm.extras.clustering('MeanClusterSize', mu, 'Spread', sigma)
+%   c = flpm.extras.clustering('MeanClusterSize', mu, 'Spread', [sigmaPlane sigmaAxial], ...
 %                       'ParentDepth', makedist('Exponential', 'mu', 0.4))
 %   pop = flpm.defectPopulation('volumetric', ..., 'Clustering', c)
 %
@@ -29,13 +29,13 @@ function c = clustering(varargin)
 %     'ParentDepth'      descriptor of the depth of the cluster centres (mm);
 %                        [] uses the population's 'Depth'              [[]]
 %
-%   A fit from flpm.fitClustering can be passed instead: its field
+%   A fit from flpm.extras.fitClustering can be passed instead: its field
 %   'clustering' holds this struct.
 %
-%   See also flpm.fitClustering, flpm.defectPopulation, flpm.samplePopulation.
+%   See also flpm.extras.fitClustering, flpm.defectPopulation, flpm.samplePopulation.
 
 ip = inputParser;
-ip.FunctionName = 'flpm.clustering';
+ip.FunctionName = 'flpm.extras.clustering';
 ip.addParameter('MeanClusterSize', [], @(x) isscalar(x) && x >= 1);
 ip.addParameter('Spread', [], @(x) isnumeric(x) && any(numel(x) == [1 2]) && all(x > 0));
 ip.addParameter('ParentDepth', []);

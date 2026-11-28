@@ -47,7 +47,7 @@ function out = fatigueLife(stressRange, defects, mat, opts)
 %              with N, size, depth, position, axial (mm), id, dK and
 %              gamma, taken at the start, at every link-up, whenever a
 %              crack has grown by 2 % since the last frame, and at the end
-%              (for flpm.plotProgression)
+%              (for flpm.extras.plotProgression)
 
 if nargin < 4 || isempty(opts)
     opts = flpm.options();

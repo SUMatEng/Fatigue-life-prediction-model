@@ -1,10 +1,10 @@
 function fit = fitClustering(xyz, varargin)
 %FLPM.FITCLUSTERING  Fit a Thomas cluster process to measured defect locations.
 %
-%   fit = flpm.fitClustering(xy,  'Disc', R)                 % 2-D, disc window
-%   fit = flpm.fitClustering(xyz, 'Box', [lo; hi])           % 2-D or 3-D box
-%   fit = flpm.fitClustering(xyz, 'Cylinder', [R zmin zmax]) % 3-D, axis = column 3
-%   fit = flpm.fitClustering(..., 'Sizes', s, 'Depth', z)    % mark tests
+%   fit = flpm.extras.fitClustering(xy,  'Disc', R)                 % 2-D, disc window
+%   fit = flpm.extras.fitClustering(xyz, 'Box', [lo; hi])           % 2-D or 3-D box
+%   fit = flpm.extras.fitClustering(xyz, 'Cylinder', [R zmin zmax]) % 3-D, axis = column 3
+%   fit = flpm.extras.fitClustering(..., 'Sizes', s, 'Depth', z)    % mark tests
 %   pop = flpm.defectPopulation('volumetric', ..., 'Clustering', fit)
 %
 %   xyz  defect centres (mm), n x 2 or n x 3. In 3-D, column 'AxialDim'
@@ -59,17 +59,17 @@ function fit = fitClustering(xyz, varargin)
 %     dim, n, volume, lambda    data and intensity (per mm^2 or mm^3)
 %     kappa, mu, sigma          parent intensity, mean cluster size,
 %                               spread ([plane axial] in 3-D)
-%     clustering                flpm.clustering(...) for defectPopulation
+%     clustering                flpm.extras.clustering(...) for defectPopulation
 %     K                         table r (t), Khat, Kthomas, Kpoisson
 %     G                         table r, Gobs, mean and 2.5/97.5% envelopes
 %                               of the Thomas and Poisson simulations
 %     pThomas, pPoisson         p-values of the G deviation test
 %     marks                     nnCorr, pNN, depthRho, pDepth
 %
-%   See also flpm.clustering, flpm.defectPopulation.
+%   See also flpm.extras.clustering, flpm.defectPopulation.
 
 ip = inputParser;
-ip.FunctionName = 'flpm.fitClustering';
+ip.FunctionName = 'flpm.extras.fitClustering';
 ip.addParameter('Disc', []);
 ip.addParameter('Box', []);
 ip.addParameter('Cylinder', []);
@@ -140,7 +140,7 @@ fit.kappa = kappa;
 fit.mu = mu;
 fit.sigma = sigma;
 fit.contrast = best;
-fit.clustering = flpm.clustering('MeanClusterSize', mu, 'Spread', sigma);
+fit.clustering = flpm.extras.clustering('MeanClusterSize', mu, 'Spread', sigma);
 if dim == 2
     fit.K = table(r, Khat, Kfun(qb), pi * r.^2, ...
         'VariableNames', {'r', 'Khat', 'Kthomas', 'Kpoisson'});

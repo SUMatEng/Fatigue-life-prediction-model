@@ -64,17 +64,17 @@ function pop = defectPopulation(type, varargin)
 %     'ValleyAspect'    surface: half-length of a valley along the surface
 %                       over its depth (a long groove; 2D below about 6.4
 %                       is no longer reached)                            [10]
-%     'Clustering'      flpm.clustering(...) or a fit from
-%                       flpm.fitClustering: Thomas cluster process for the
+%     'Clustering'      flpm.extras.clustering(...) or a fit from
+%                       flpm.extras.fitClustering: Thomas cluster process for the
 %                       locations; the count stays the mean total number of
 %                       defects. [] = independent (Poisson) locations     [[]]
 %     'Copula'          volumetric: dependence of size and depth,
 %                       {'Gaussian', rho}, {'t', rho, nu} or the output of
-%                       flpm.testDependence; [] = independent            [[]]
+%                       flpm.extras.testDependence; [] = independent            [[]]
 %     'Name'            label                                           [type]
 %
 %   See also flpm.samplePopulation, flpm.monteCarlo, flpm.roughnessShielding,
-%   flpm.clustering, flpm.fitClustering.
+%   flpm.extras.clustering, flpm.extras.fitClustering.
 
 type = validatestring(type, {'volumetric', 'surface'});
 ip = inputParser;
@@ -129,7 +129,7 @@ if ~isempty(r.Clustering)
     if isstruct(c) && isfield(c, 'clustering'), c = c.clustering; end
     if ~(isstruct(c) && isfield(c, 'type') && strcmp(c.type, 'thomas'))
         error('flpm:population:clustering', ...
-            '''Clustering'' must come from flpm.clustering or flpm.fitClustering.');
+            '''Clustering'' must come from flpm.extras.clustering or flpm.extras.fitClustering.');
     end
     pop.clustering = c;
 end

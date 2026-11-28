@@ -31,7 +31,7 @@ function mat = material(name, varargin)
 %                     missing fields and [] = the
 %                     values above (no environment effect)            [[]]
 %                     Calibrate it from vacuum or internal-crack data with
-%                     flpm.fitGrowthLaw. UNVERIFIED for PBF-LB: see
+%                     flpm.extras.fitGrowthLaw. UNVERIFIED for PBF-LB: see
 %                     docs/MODEL.md, Finite life.
 %
 %   See also flpm.options.

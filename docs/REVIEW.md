@@ -79,7 +79,7 @@ for the 600 planar sets on 9 workers.
 
 ### Defect clustering (18 Nov 2026, revised)
 
-Fits with `flpm.fitClustering`:
+Fits with `flpm.extras.fitClustering`:
 
 | Data | n | Window | κ | μ | σ (mm) | G test p (Thomas / Poisson) |
 |---|---|---|---|---|---|---|
@@ -156,15 +156,15 @@ of strength in MPa:
 
 ### Scatter sources (18 Nov 2026)
 
-* **Size–depth dependence** (`flpm.testDependence`, copula option): it is
+* **Size–depth dependence** (`flpm.extras.testDependence`, copula option): it is
   warranted only for bar 23 (Gaussian ρ = 0.21). Including it changes the
   volume 3 strength by at most 5 MPa (10% quantile 261 → 266 MPa, median
   unchanged). The simulated [M] sets carry no dependence (|ρ_s| < 0.02).
-* **XCT truncation** (`flpm.fitSizeDistribution`): truncated and naive fits
+* **XCT truncation** (`flpm.extras.fitSizeDistribution`): truncated and naive fits
   differ by < 3% in median and 99th percentile for these data, because the
   smallest recorded pores (26–37 µm) lie well below the median
   (50–60 µm). The estimated share of pores below the limit is 1–5%.
-* **Bootstrap of the size descriptor** (`flpm.bootstrapStrength`, 200
+* **Bootstrap of the size descriptor** (`flpm.extras.bootstrapStrength`, 200
   replicates of the 157 pores of bar 22, truncated lognormal refit, depth
   and count as for volume 2): estimate 233 / 275 / 289 MPa (10/50/90%),
   with 95% intervals [232, 235], [270, 283] and [285, 296] MPa. The

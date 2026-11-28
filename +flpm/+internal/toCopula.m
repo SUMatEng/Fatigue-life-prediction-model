@@ -1,7 +1,7 @@
 function c = toCopula(spec)
 %TOCOPULA  Normalise a size-depth copula specification.
 %   {'Gaussian', rho} | {'t', rho, nu} | struct with family, rho(, nu) |
-%   output of flpm.testDependence (its field 'copula').
+%   output of flpm.extras.testDependence (its field 'copula').
 if isempty(spec), c = []; return, end
 if isstruct(spec) && isfield(spec, 'copula'), spec = spec.copula; end
 if isstruct(spec)

@@ -1,7 +1,7 @@
 function F = fitSizeDistribution(x, distName, varargin)
 %FLPM.FITSIZEDISTRIBUTION  Fit a defect-size distribution truncated at the XCT detection limit.
 %
-%   F = flpm.fitSizeDistribution(sqrtArea, 'Lognormal', 'DetectionLimit', u)
+%   F = flpm.extras.fitSizeDistribution(sqrtArea, 'Lognormal', 'DetectionLimit', u)
 %   pop = flpm.defectPopulation('volumetric', 'Size', F.dist, ...
 %           'SizeBounds', [u Inf], 'CountPerArea', nDetected/area, ...)
 %

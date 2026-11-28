@@ -25,7 +25,7 @@ function fig = plotBody(x, B, varargin)
 %     'View'       [azimuth elevation] of the 3D panel             [-35 18]
 %     'Visible'    'on' | 'off'                                       ['on']
 %
-%   See also flpm.body, flpm.plotProgression, flpm.fatigueLife.
+%   See also flpm.body, flpm.extras.plotProgression, flpm.fatigueLife.
 
 if nargin < 2 || isempty(B), B = flpm.body('halfSpace'); end
 ip = inputParser;

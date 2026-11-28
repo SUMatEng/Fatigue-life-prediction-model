@@ -10,7 +10,7 @@ classdef FlpmFiniteLifeTest < matlab.unittest.TestCase
             y = q(1) * U^q(2) * dK.^(q(2) - q(3)) .* (dK - q(4)).^q(3);
             rs = RandStream('mt19937ar', 'Seed', 3);
             y = y .* exp(0.05 * randn(rs, size(y)));
-            G = flpm.fitGrowthLaw(dK, y, 'LoadRatio', 0.1, 'Material', mat);
+            G = flpm.extras.fitGrowthLaw(dK, y, 'LoadRatio', 0.1, 'Material', mat);
             tc.verifyEqual(G.dKth, q(4), 'RelTol', 0.05);
             tc.verifyEqual(G.m, q(2), 'RelTol', 0.1);
             tc.verifyLessThan(G.rmsLog, 0.05);
@@ -20,7 +20,7 @@ classdef FlpmFiniteLifeTest < matlab.unittest.TestCase
         function fitWithoutClosureForSealedCracks(tc)
             dK = linspace(2.2, 8, 25)';
             y = 5e-12 * dK.^(2.5) .* (dK - 2).^0.35;
-            G = flpm.fitGrowthLaw(dK, y, 'Closure', false, 'FixExponents', true, ...
+            G = flpm.extras.fitGrowthLaw(dK, y, 'Closure', false, 'FixExponents', true, ...
                 'Material', flpm.material('Ti64-AB', 'm', 2.85, 'p', 0.35));
             tc.verifyEqual(G.dKth, 2, 'RelTol', 1e-3);
             tc.verifyEqual(G.C1, 5e-12, 'RelTol', 1e-3);

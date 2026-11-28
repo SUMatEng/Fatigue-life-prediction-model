@@ -28,7 +28,7 @@ classdef FlpmSolverTest < matlab.unittest.TestCase
             tc.verifyEqual(F(end).size, r.final.size);
             tc.verifyLessThan(numel(F(end).id), numel(F(1).id));  % link-up
             gif = [tempname '.gif'];
-            fig = flpm.plotProgression(r, 'Visible', 'off', 'Animate', gif);
+            fig = flpm.extras.plotProgression(r, 'Visible', 'off', 'Animate', gif);
             tc.addTeardown(@() close(fig));
             tc.addTeardown(@() delete(gif));
             tc.verifyEqual(numel(findobj(fig, 'Type', 'axes')), 2);

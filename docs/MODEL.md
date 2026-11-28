@@ -235,7 +235,7 @@ maximum principal stress n. It has two forms:
 
 ## Finite life and the internal environment
 
-**Growth-law calibration.** `flpm.fitGrowthLaw(dK, dadN, ...)` fits the
+**Growth-law calibration.** `flpm.extras.fitGrowthLaw(dK, dadN, ...)` fits the
 model's own NASGRO form to measured (ΔK, da/dN) pairs by least squares in
 log da/dN:
 
@@ -291,7 +291,7 @@ are available, so `mat.sealed` stays empty.
 `flpm.fatigueLife(..., flpm.options('RecordHistory', true))` stores
 snapshots of every crack (`out.frames`): at the start, at every link-up,
 whenever a crack has grown by 2 %, and at the end.
-`flpm.plotProgression(out)` draws them in the fracture plane (position
+`flpm.extras.plotProgression(out)` draws them in the fracture plane (position
 along the surface against depth, free surface at the top) next to the
 largest √area against cycles; `'Animate', 'file.gif'` writes an
 animation. The view shows projections along the load axis, so cracks in
@@ -511,20 +511,20 @@ Kolmogorov–Smirnov tests.
   microstructural variation would suggest, needs your judgement.
 * **Size–depth dependence:** `'Copula'` (Gaussian or t) on a volumetric
   population couples the size and depth draws. In the closed form it
-  enters as joint quadrature weights. `flpm.testDependence` decides
+  enters as joint quadrature weights. `flpm.extras.testDependence` decides
   whether it is warranted (AIC and likelihood-ratio test against
   independence).
-* **Detection limit:** `flpm.fitSizeDistribution` fits a size distribution
+* **Detection limit:** `flpm.extras.fitSizeDistribution` fits a size distribution
   left-truncated at the XCT detection limit u. Use it with
   `'SizeBounds', [u Inf]` and the count of detected defects.
-* **Sampling uncertainty:** `flpm.bootstrapStrength` resamples the defect
+* **Sampling uncertainty:** `flpm.extras.bootstrapStrength` resamples the defect
   data, refits the descriptors with a user function, and returns
   confidence intervals of the strength quantiles. It uses the closed form.
 
 ## Defect clustering (Thomas process)
 
 Defect locations are by default independent (a Poisson process). A
-population can instead be clustered with `'Clustering', flpm.clustering(...)`
+population can instead be clustered with `'Clustering', flpm.extras.clustering(...)`
 (a Thomas / Neyman–Scott process):
 
 * Cluster centres form a Poisson process of intensity κ. Their depth comes
@@ -539,7 +539,7 @@ population can instead be clustered with `'Clustering', flpm.clustering(...)`
 * The population count stays the mean total λ, so κ = λ/μ. Sizes and
   other marks are drawn per defect, independently of location.
 
-`flpm.fitClustering` estimates the process from measured centres:
+`flpm.extras.fitClustering` estimates the process from measured centres:
 
 * Ripley's K with translation edge correction for disc, box or cylinder
   windows. In 3D it uses the cylindrical K(r, t), which separates the
