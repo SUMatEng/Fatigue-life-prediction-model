@@ -44,7 +44,7 @@ classdef FlpmRoughnessTest < matlab.unittest.TestCase
             % growing out of the valley releases the shielding
             tc.verifyGreaterThan(V.Fext(mid), V.F(mid));
             tc.verifyGreaterThan(V.release(mid), 0);
-            tc.verifyEqual(V.sqrtArea(mid), (V.F(mid) / 0.65)^2 * 0.02, 'RelTol', 1e-12);
+            tc.verifyEqual(V.sqrtArea(mid), (V.F(mid) / 0.65)^2 * V.depth(mid), 'RelTol', 1e-12);
         end
 
         function valleyInTheModel(tc)
