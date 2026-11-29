@@ -23,6 +23,10 @@ function sets = samplePopulation(pops, nSim, varargin)
 %   breaking discs centred on the surface whose part below the surface has
 %   sqrt(area) = (Y_R/0.65)^2 Rv, so that K = Y_R s sqrt(pi Rv).
 %
+%   With 'CountCoV' > 0 the mean count of each simulated bar is first
+%   drawn from a gamma distribution with that coefficient of variation
+%   (scatter between bars), then the count from a Poisson distribution.
+%
 %   Populations with 'Clustering' place defects by a Thomas process
 %   (flpm.extras.clustering): cluster centres uniform along the surface and the
 %   axis, at depths from 'ParentDepth' (default the population's 'Depth');
@@ -74,6 +78,10 @@ for j = 1:numel(pops)
         mu = p.countPerArea * L * Lz;
     else
         mu = p.count;
+    end
+    if isfield(p, 'countCoV') && p.countCoV > 0      % this bar's mean count
+        k2 = 1 / p.countCoV^2;
+        mu = mu * gaminv(rand(rs), k2, 1 / k2);
     end
     if isfield(p, 'clustering') && ~isempty(p.clustering)
         [dep, pos, ax] = clusteredLocations(p, mu, L, Lz, rs);

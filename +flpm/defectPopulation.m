@@ -50,6 +50,9 @@ function pop = defectPopulation(type, varargin)
 %     'CountPerArea'    defects per mm^2 of free surface (3-D sampling); the
 %                       count is CountPerArea * SurfaceLength * AxialLength
 %     'CountModel'      'fixed' | 'poisson'                          ['fixed']
+%     'CountCoV'        coefficient of variation of the mean count between
+%                       bars (gamma distributed; with Poisson counts this
+%                       is a negative binomial count). Needs 'poisson'.  [0]
 %     'Threshold'       discard sampled sizes <= u (peaks over threshold)
 %     'SizeBounds', 'DepthBounds'  truncation [1e-6 Inf], [0 Inf]
 %     'ShieldingFactor' surface: Y_R of the roughness valleys, defined with
@@ -88,6 +91,7 @@ ip.addParameter('Count', []);
 ip.addParameter('CountPerLength', []);
 ip.addParameter('CountPerArea', []);
 ip.addParameter('CountModel', 'fixed');
+ip.addParameter('CountCoV', 0, @(x) isscalar(x) && x >= 0);
 ip.addParameter('Threshold', [], @(x) isempty(x) || (isscalar(x) && x >= 0));
 ip.addParameter('SizeBounds', [1e-6 Inf]);
 ip.addParameter('DepthBounds', [0 Inf]);
@@ -120,6 +124,10 @@ pop.count = r.Count;
 pop.countPerLength = r.CountPerLength;
 pop.countPerArea = r.CountPerArea;
 pop.countModel = validatestring(r.CountModel, {'fixed', 'poisson'});
+pop.countCoV = r.CountCoV;
+if pop.countCoV > 0 && ~strcmp(pop.countModel, 'poisson')
+    error('flpm:population:countCoV', '''CountCoV'' needs ''CountModel'' ''poisson''.');
+end
 pop.threshold = r.Threshold;
 pop.aspect = [];
 pop.tilt = [];

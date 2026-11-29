@@ -17,12 +17,13 @@ function W = weakestLink(pops, mat, varargin)
 %     Lambda(dSigma) = lambda E[ 1(dSigma_w(a, z) / f(z, s, y) <= dSigma) ],
 %
 %   i.e. Lambda is the expected number of critical defects. For a fixed
-%   count n, P_s = (1 - Lambda/n)^n. Populations combine as a product of
-%   P_s. The expectation is evaluated by deterministic quadrature over the
-%   size and depth descriptors (truncated inverse CDF at mid-point
-%   quantiles) and over position and axial location when a stress field
-%   is given. Thresholds and roughness valleys are handled as in
-%   flpm.samplePopulation.
+%   count n, P_s = (1 - Lambda/n)^n. With a scatter of the mean count
+%   between bars ('CountCoV' = c, gamma), P_s = (1 + c^2 Lambda)^(-1/c^2).
+%   Populations combine as a product of P_s. The expectation is evaluated
+%   by deterministic quadrature over the size and depth descriptors
+%   (truncated inverse CDF at mid-point quantiles) and over position and
+%   axial location when a stress field is given. Thresholds and roughness
+%   valleys are handled as in flpm.samplePopulation.
 %
 %   Scatter of the threshold between specimens (mat.dKth_cov > 0) is
 %   integrated over by Gauss-Hermite quadrature (7 nodes):
@@ -168,7 +169,9 @@ for i = 1:numel(pops)
     end
     poisson = strcmp(p.countModel, 'poisson');
     if ~poisson, mu = round(mu); end
-    P{i} = struct('T', T, 'mu', mu, 'poisson', poisson);
+    cv = 0;
+    if isfield(p, 'countCoV') && ~isempty(p.countCoV), cv = p.countCoV; end
+    P{i} = struct('T', T, 'mu', mu, 'poisson', poisson, 'cv', cv);
 end
 
 % ---- arrest maps (one per threshold node) -------------------------------
@@ -297,7 +300,9 @@ for i = 1:numel(P)
     % (nodes in sorted order; ties split in that order)
     cw = cumsum(T.w);
     Fb = [0; cw(1:end-1)];
-    if P{i}.poisson
+    if P{i}.poisson && P{i}.cv > 0
+        Sfun = @(F) (1 + P{i}.cv^2 * P{i}.mu * F).^(-1 / P{i}.cv^2);
+    elseif P{i}.poisson
         Sfun = @(F) exp(-P{i}.mu * F);
     else
         Sfun = @(F) max(1 - F, 0).^P{i}.mu;
@@ -377,7 +382,9 @@ if ~isempty(c)
 end
 F = cw(idx + 1);
 Lam = Pi.mu * F;
-if Pi.poisson
+if Pi.poisson && isfield(Pi, 'cv') && Pi.cv > 0     % gamma-mixed Poisson
+    logS = -log1p(Pi.cv^2 * Lam) / Pi.cv^2;
+elseif Pi.poisson
     logS = -Lam;
 else
     logS = Pi.mu * log(max(1 - F, 0));

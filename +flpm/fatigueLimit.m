@@ -26,7 +26,8 @@ function P = fatigueLimit(material, varargin)
 %     'Diameter'        bar diameter, mm                           (required)
 %     'GaugeLength'     length of the stressed gauge, mm           (required)
 %     'Pores'           table or N x 4 matrix [x y z sqrtArea] (mm; see
-%                       flpm.poresFromXCT), or a population from
+%                       flpm.poresFromXCT), or a population (or a cell
+%                       of populations, e.g. ring and core) from
 %                       flpm.poresFromXCT / flpm.defectPopulation;
 %                       [] = no internal defects                         [[]]
 %     'ScanDiameter'    diameter of the scanned bar, if a pore table comes
@@ -34,6 +35,11 @@ function P = fatigueLimit(material, varargin)
 %     'Surface'         profiles, [Rv RSm] or a population (see
 %                       flpm.surfaceFromProfiles); [] = no surface defects
 %                                                                        [[]]
+%     'SurfaceTail'     profiles only: 'both' also predicts the limit with
+%                       a bounded valley depth (generalised Pareto tail
+%                       with negative shape) and reports it in
+%                       P.boundedSurface, as the upper end of what the
+%                       profiles allow; 'exponential' skips it      ['both']
 %     'Loading'         'axial' | 'bending' | 'rotatingBending'     ['axial']
 %     'LoadRatio'       R = sigma_min/sigma_max                         [0.1]
 %     'RunOut'          cycles a bar must survive                       [1e7]
@@ -49,7 +55,8 @@ function P = fatigueLimit(material, varargin)
 %
 %   Run time: 'full' solves the strength of every simulated bar with all
 %   its defects interacting, about 10 to 30 s per bar (mostly the growth of
-%   the cracks above the limit, hardly the number of defects); open a pool (parpool) first. 'fast' tabulates
+%   the cracks above the limit, hardly the number of defects); open a pool
+%   (parpool) first. 'SurfaceTail' 'both' doubles it. 'fast' tabulates
 %   the strength of a single defect once (about 3 minutes without a pool)
 %   and is then instantaneous.
 %
@@ -63,6 +70,9 @@ function P = fatigueLimit(material, varargin)
 %                   (sqrt(area) of pores, depth of surface valleys, mm)
 %     scanned       (pore table given) limit of the scanned pores alone,
 %                   as they are, in the scanned bar
+%     boundedSurface  ('SurfaceTail' 'both', profiles given, bounded fit
+%                   found) the same prediction with the bounded surface
+%                   tail: amplitude, range, maxStress, quantiles
 %     bars          'full': one row per simulated bar (flpm.monteCarlo)
 %     killers       'fast': defects that set the limit, with probability
 %     notes         plain-language limits of this prediction
@@ -78,6 +88,7 @@ ip.addParameter('GaugeLength', [], @(x) isscalar(x) && x > 0);
 ip.addParameter('Pores', []);
 ip.addParameter('ScanDiameter', [], @(x) isempty(x) || (isscalar(x) && x > 0));
 ip.addParameter('Surface', []);
+ip.addParameter('SurfaceTail', 'both');
 ip.addParameter('Loading', 'axial');
 ip.addParameter('LoadRatio', 0.1, @(x) isscalar(x) && x < 1);
 ip.addParameter('RunOut', 1e7, @(x) isscalar(x) && x > 0);
@@ -104,46 +115,58 @@ opts = flpm.options('LoadRatio', o.LoadRatio, 'TargetLife', o.RunOut, ...
 
 % ---- the populations ----------------------------------------------------
 pops = {};
-scannedPores = [];
+scannedPores = {};
 if ~isempty(o.Pores)
     pores = o.Pores;
     if istable(pores) || (isnumeric(pores) && size(pores, 2) == 4)
         Ds = o.ScanDiameter;
         if isempty(Ds), Ds = o.Diameter; end
         pores = flpm.poresFromXCT(pores, Ds);
-    elseif ~(isstruct(pores) && isfield(pores, 'type') && strcmp(pores.type, 'volumetric'))
-        error('flpm:fatigueLimit:pores', ...
-            '''Pores'' must be a pore table or a volumetric population.');
     end
-    if isfield(pores, 'fit')
-        f = pores.fit;
-        if abs(f.scanDiameter - o.Diameter) > 1e-6 * o.Diameter
-            notes(end+1) = sprintf(['The pore depths were measured in a %.3g mm bar and are ' ...
-                'applied to a %.3g mm bar.'], f.scanDiameter, o.Diameter);
+    if ~iscell(pores), pores = {pores}; end
+    for k = 1:numel(pores)
+        pk = pores{k};
+        if ~(isstruct(pk) && isfield(pk, 'type') && strcmp(pk.type, 'volumetric'))
+            error('flpm:fatigueLimit:pores', ...
+                '''Pores'' must be a pore table or volumetric population(s).');
         end
-        vol = o.GaugeLength / f.scanLength;
-        if vol > 1.5
-            notes(end+1) = sprintf(['The gauge length is %.1f times the scanned length: ' ...
-                'the largest pores come from the fitted tail, not from the scan.'], vol);
+        if isfield(pk, 'depthBounds')
+            pk.depthBounds(2) = min(pk.depthBounds(2), o.Diameter / 2);
+            if pk.depthBounds(1) >= pk.depthBounds(2)
+                continue                          % zone lies outside this bar
+            end
         end
-        if isfield(pores, 'measured'), scannedPores = pores; end
+        if isfield(pk, 'measured'), scannedPores{end+1} = pk; end %#ok<AGROW>
+        pops{end+1} = pk; %#ok<AGROW>
     end
-    if isfield(pores, 'depthBounds')
-        pores.depthBounds(2) = min(pores.depthBounds(2), o.Diameter / 2);
-    end
-    pops{end+1} = pores;
+    notes = [notes; poreNotes(pores, o)];
 end
+surfB = [];
 if ~isempty(o.Surface)
     surf = o.Surface;
+    fromProfiles = ~(isstruct(surf) && isfield(surf, 'type')) && ...
+        ~(isnumeric(surf) && numel(surf) == 2);
     if ~(isstruct(surf) && isfield(surf, 'type') && strcmp(surf.type, 'surface'))
         surf = flpm.surfaceFromProfiles(surf);
     end
     if isfield(surf, 'fit') && isfield(surf.fit, 'periodic') && surf.fit.periodic
         notes(end+1) = ['The surface is described by Rv and RSm only (identical, ' ...
-            'periodic valleys); surfaces with the same Rv and RSm are not told apart.'];
+            'periodic valleys, one per bar); surfaces with the same Rv and RSm are not told apart.'];
     end
     notes(end+1) = sprintf(['The valley length along the surface is assumed (%g times ' ...
         'its depth); a line profile does not measure it.'], surf.valleyAspect);
+    if fromProfiles && strcmpi(o.SurfaceTail, 'both')
+        try
+            surfB = flpm.surfaceFromProfiles(o.Surface, 'Tail', 'gp');
+            if ~(surfB.size.value.k < 0)
+                notes(end+1) = ['The valley depths show no upper bound (generalised Pareto ' ...
+                    'shape >= 0): only the exponential surface tail is reported.'];
+                surfB = [];
+            end
+        catch
+            surfB = [];
+        end
+    end
     pops{end+1} = surf;
 end
 if isempty(pops)
@@ -152,6 +175,45 @@ end
 names = cellfun(@(p) string(p.name), pops);
 
 % ---- the calculation ----------------------------------------------------
+[P, notes] = predict(pops, names, mat, opts, method, o, notes);
+if ~isempty(surfB)
+    popsB = pops;
+    popsB{end} = surfB;
+    PB = predict(popsB, names, mat, opts, method, o, strings(0, 1));
+    P.boundedSurface = struct('amplitude', PB.amplitude, 'range', PB.range, ...
+        'maxStress', PB.maxStress, 'quantiles', PB.quantiles, 'governing', PB.governing, ...
+        'maxDepth', surfB.sizeOffset - surfB.size.value.sigma / surfB.size.value.k);
+    notes(end+1) = sprintf(['With the valley depth bounded (largest possible valley %.0f um), ' ...
+        'the median limit is %.0f MPa amplitude instead of %.0f MPa: the measured profiles ' ...
+        'cannot tell which tail is right.'], 1e3 * P.boundedSurface.maxDepth, ...
+        PB.amplitude, P.amplitude);
+end
+
+% ---- the scanned bar as it is ------------------------------------------
+if ~isempty(scannedPores)
+    f = scannedPores{1}.fit;
+    Bs = flpm.body('roundBar', 'Diameter', f.scanDiameter, 'GaugeLength', f.scanLength, ...
+        'Loading', o.Loading);
+    os = opts; os.Body = Bs;
+    M = joinSets(cellfun(@(p) p.measured, scannedPores, 'UniformOutput', false));
+    S = flpm.fatigueStrength(M, mat, os);
+    k = S.killer;
+    P.scanned = struct('amplitude', S.stress / 2, 'range', S.stress, ...
+        'maxStress', S.stress / (1 - o.LoadRatio), 'killerSize', M.size(k), ...
+        'killerDepth', M.depth(k), 'nPores', numel(M.size));
+end
+
+P.method = method;
+P.notes = notes;
+P.inputs = struct('material', mat, 'populations', {pops}, 'body', B, 'options', opts);
+if nargout == 0
+    printSummary(P, mat, o);
+    clear P
+end
+end
+
+function [P, notes] = predict(pops, names, mat, opts, method, o, notes)
+% Distribution of the fatigue limit for one set of populations.
 p = [0.05 0.10 0.50 0.90 0.95]';
 P = struct();
 if isempty(pops)
@@ -193,8 +255,8 @@ else
             end
             share = share / max(sum(share), eps);
             P.killers = K;
-            notes(end+1) = ['Fast method: cracks do not interact and pores are discs; ' ...
-                'use ''full'' for the complete model.'];
+            notes(end+1) = ['Fast method: cracks do not interact, pores are discs and their ' ...
+                'positions independent; use ''full'' for the complete model.'];
     end
     P.governing = table(names(:), share, med, ...
         'VariableNames', {'population', 'share', 'medianSize'});
@@ -205,26 +267,67 @@ P.amplitude = P.range / 2;
 P.maxStress = P.range / (1 - R);
 P.quantiles = table(p, q / 2, q, q / (1 - R), ...
     'VariableNames', {'probability', 'amplitude', 'range', 'maxStress'});
-
-% ---- the scanned bar as it is ------------------------------------------
-if ~isempty(scannedPores)
-    f = scannedPores.fit;
-    Bs = flpm.body('roundBar', 'Diameter', f.scanDiameter, 'GaugeLength', f.scanLength, ...
-        'Loading', o.Loading);
-    os = opts; os.Body = Bs;
-    S = flpm.fatigueStrength(scannedPores.measured, mat, os);
-    k = S.killer;
-    P.scanned = struct('amplitude', S.stress / 2, 'range', S.stress, ...
-        'maxStress', S.stress / (1 - R), 'killerSize', scannedPores.measured.size(k), ...
-        'killerDepth', scannedPores.measured.depth(k), 'nPores', numel(scannedPores.measured.size));
 end
 
-P.method = method;
-P.notes = notes;
-P.inputs = struct('material', mat, 'populations', {pops}, 'body', B, 'options', opts);
-if nargout == 0
-    printSummary(P, mat, o);
-    clear P
+function notes = poreNotes(pores, o)
+% Plain-language notes on how the pore population was built.
+notes = strings(0, 1);
+f = [];
+for k = 1:numel(pores)
+    if isfield(pores{k}, 'fit'), f = pores{k}.fit; break, end
+end
+if isempty(f), return, end
+if abs(f.scanDiameter - o.Diameter) > 1e-6 * o.Diameter
+    notes(end+1) = sprintf(['The pore depths were measured in a %.3g mm bar and are ' ...
+        'applied to a %.3g mm bar.'], f.scanDiameter, o.Diameter);
+end
+vol = o.GaugeLength / f.scanLength;
+if vol > 1.5
+    notes(end+1) = sprintf(['The gauge length is %.1f times the scanned length: ' ...
+        'the largest pores come from the fitted tail, not from the scan.'], vol);
+end
+if numel(pores) > 1
+    t = f.zoneTest;
+    notes(end+1) = sprintf(['The largest pores of the outer ring and of the core differ ' ...
+        '(mean excess %.0f and %.0f um, p = %.2g): the two zones are described separately.'], ...
+        1e3 * t.sRing, 1e3 * t.sCore, t.p);
+end
+for k = 1:numel(pores)
+    if ~isfield(pores{k}, 'fit'), continue, end
+    g = pores{k}.fit;
+    if isfield(g, 'sizeModel') && strcmp(g.sizeModel, 'spliced')
+        notes(end+1) = sprintf(['%s: sizes from %.0f um (median) up, lognormal body and ' ...
+            'exponential tail above %.0f um (%.0fth percentile).'], pores{k}.name, ...
+            1e3 * g.threshold, 1e3 * g.spliced.t, 100 * g.spliced.tQuantile);
+    elseif isfield(g, 'sizeModel')
+        notes(end+1) = sprintf(['%s: exponential tail above %.0f um (too few pores for a ' ...
+            'body and a tail, or chosen).'], pores{k}.name, 1e3 * g.threshold);
+    end
+end
+if ~isempty(pores{1}.clustering)
+    c = pores{1}.clustering;
+    notes(end+1) = sprintf(['The pore centres are clustered (Thomas process, %.1f pores per ' ...
+        'cluster, spread %.0f um in the section and %.0f um along the axis).'], ...
+        c.meanClusterSize, 1e3 * c.spread(1), 1e3 * c.spread(2));
+elseif isfield(f, 'clusteringFit') && ~isempty(f.clusteringFit)
+    notes(end+1) = 'The pore centres are consistent with independent positions.';
+end
+if isfield(f, 'countCoV') && f.countCoV > 0
+    notes(end+1) = sprintf(['The pore count varies between bars beyond Poisson ' ...
+        '(coefficient of variation %.2f of the mean count, from slabs of the scan).'], f.countCoV);
+end
+end
+
+function M = joinSets(sets)
+% Concatenate defect sets (fields size, depth, position, axial, ...).
+M = sets{1};
+fn = fieldnames(M);
+for k = 2:numel(sets)
+    for j = 1:numel(fn)
+        if isfield(sets{k}, fn{j}) && iscolumn(M.(fn{j}))
+            M.(fn{j}) = [M.(fn{j}); sets{k}.(fn{j})];
+        end
+    end
 end
 end
 
@@ -254,6 +357,13 @@ for j = 1:height(P.governing)
     g = P.governing(j, :);
     fprintf('  set by %s in %.0f %% of bars (median size %.0f um)\n', g.population, ...
         100 * g.share, 1e3 * g.medianSize);
+end
+if isfield(P, 'boundedSurface')
+    b = P.boundedSurface;
+    fprintf(['  with the valley depth bounded (at most %.0f um): amplitude %.0f MPa ' ...
+        '(10-90 %%%%: %.0f to %.0f)\n'], 1e3 * b.maxDepth, b.amplitude, ...
+        b.quantiles.amplitude(b.quantiles.probability == 0.1), ...
+        b.quantiles.amplitude(b.quantiles.probability == 0.9));
 end
 if isfield(P, 'scanned')
     fprintf('  scanned pores alone: amplitude %.0f MPa (pore %.0f um at %.0f um depth)\n', ...

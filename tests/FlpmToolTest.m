@@ -22,6 +22,7 @@ classdef FlpmToolTest < matlab.unittest.TestCase
         function poreTableToPopulation(tc)
             T = tc.pores;
             pop = flpm.poresFromXCT(T, 7, 'ScanLength', 5, 'Threshold', 0.03);
+            tc.verifyEqual(pop.fit.sizeModel, 'exponential');   % too few pores for a splice
             n = nnz(T.sqrtArea > 0.03);
             tc.verifyEqual(pop.fit.nExceedances, n);
             tc.verifyEqual(pop.countPerArea, n / (pi * 7 * 5), 'RelTol', 1e-12);
@@ -43,7 +44,8 @@ classdef FlpmToolTest < matlab.unittest.TestCase
         function periodicSurface(tc)
             pop = flpm.surfaceFromProfiles([0.02 0.16]);
             tc.verifyEqual(pop.shielding, flpm.roughnessShielding(0.02, 0.16));
-            tc.verifyEqual(pop.countPerArea, 0.25 * (1 / 0.16) / (2 * 10 * 0.02), 'RelTol', 1e-12);
+            tc.verifyEqual(pop.count, 1);                 % one valley per bar, no interaction
+            tc.verifyEmpty(pop.countPerArea);
             tc.verifyTrue(pop.fit.periodic);
         end
 
