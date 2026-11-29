@@ -68,7 +68,8 @@ function P = fatigueLimit(material, varargin)
 %     governing     table: share of bars set by each population, and the
 %                   median size of the defect that sets the limit
 %                   (sqrt(area) of pores, depth of surface valleys, mm)
-%     scanned       (pore table given) limit of the scanned pores alone,
+%     scanned       (pore table given) limit of the scanned pores alone (the
+%                   200 most critical by Y sqrt(sqrt(area)), with interaction),
 %                   as they are, in the scanned bar
 %     boundedSurface  ('SurfaceTail' 'both', profiles given, bounded fit
 %                   found) the same prediction with the bounded surface
@@ -196,6 +197,7 @@ if ~isempty(scannedPores)
         'Loading', o.Loading);
     os = opts; os.Body = Bs;
     M = joinSets(cellfun(@(p) p.measured, scannedPores, 'UniformOutput', false));
+    M = mostCritical(M, 200);
     S = flpm.fatigueStrength(M, mat, os);
     k = S.killer;
     P.scanned = struct('amplitude', S.stress / 2, 'range', S.stress, ...
@@ -315,6 +317,21 @@ end
 if isfield(f, 'countCoV') && f.countCoV > 0
     notes(end+1) = sprintf(['The pore count varies between bars beyond Poisson ' ...
         '(coefficient of variation %.2f of the mean count, from slabs of the scan).'], f.countCoV);
+end
+end
+
+function M = mostCritical(M, nKeep)
+% The nKeep pores with the largest Y sqrt(sqrt(area)) (Y 0.65 within one
+% size of the surface, else 0.5); with all pores above the median the
+% interaction solve of the scanned bar would otherwise grow too large.
+n = numel(M.size);
+if n <= nKeep, return, end
+Y = 0.5 + 0.15 * (M.depth < M.size);
+[~, k] = sort(Y .* sqrt(M.size), 'descend');
+k = sort(k(1:nKeep));
+fn = fieldnames(M);
+for j = 1:numel(fn)
+    if iscolumn(M.(fn{j})) && numel(M.(fn{j})) == n, M.(fn{j}) = M.(fn{j})(k); end
 end
 end
 
