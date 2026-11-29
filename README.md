@@ -46,9 +46,13 @@ extrapolates. With an output argument it returns these as a struct.
 | `'Surface'` | profile files, `{[x z], ...}`, or `[Rv RSm]` (→ `flpm.surfaceFromProfiles`), or a population; `[]` = machined |
 | `'Method'` | `'full'` (default: Monte Carlo over bars with every mechanism) or `'fast'` (closed form, no interaction, pores as discs) |
 
-Both defect populations are described by their tail: the defects deeper
-or larger than a threshold (75th percentile by default), with an
-exponential excess. The model behind it is one model, without
+Pores are described from the median size up (a lognormal body joined to
+an exponential tail), with the count varying between bars, a separate
+near-surface ring when its largest pores differ from the core, and
+clustered positions when the scan shows clustering. Roughness valleys
+are described by their tail (deeper than the 75th percentile); with
+profiles the result is reported for an unbounded and, where the data
+suggest one, a bounded valley depth. The model behind it is one model, without
 alternatives: see [docs/MODEL.md](docs/MODEL.md).
 
 ## Building blocks

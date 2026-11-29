@@ -6,8 +6,8 @@ switches for alternative physics; `flpm.options` holds only the loading
 
 The user-facing tool is `flpm.fatigueLimit` (README): it builds the
 populations from an XCT pore table and roughness profiles
-(`flpm.poresFromXCT`, `flpm.surfaceFromProfiles`, both peaks over a
-threshold with an exponential excess), puts them in a round bar
+(`flpm.poresFromXCT`, `flpm.surfaceFromProfiles`; see "Populations from
+measurements" below), puts them in a round bar
 (`flpm.body`) and runs `flpm.monteCarlo` (`'full'`) or `flpm.weakestLink`
 (`'fast'`). It adds no physics to what is described below. Functions
 outside the fatigue-limit scope are in `flpm.extras`.
@@ -570,6 +570,77 @@ population can instead be clustered with `'Clustering', flpm.extras.clustering(.
 independent sizes, leaves κ and σ unchanged and scales μ by the retained
 fraction. A fit made on all detected pores must therefore be thinned
 before it is used for a population of only the largest defects.
+
+## Populations from measurements
+
+These are the choices `flpm.poresFromXCT`, `flpm.surfaceFromProfiles` and
+`flpm.fatigueLimit` make when a population is built from an XCT table or
+from roughness profiles. They follow the population-statistics check of
+29 Nov 2026 (Decisions 1-7), in which the alternatives were compared on
+the 16 scans by how well a fit to part of a bar predicts the strength of
+its weakest pore, and by their effect on B1 (the 1 % quantile of the
+predicted fatigue limit).
+
+**Pore sizes from the median up (spliced fit).** All pores larger than
+the median √area are described, so that pores of mid size, which form the
+clusters, are part of the population. Above the median u the sizes are a
+truncated lognormal body on (u, t] and an exponential tail above t, with
+the joint t chosen by profile likelihood among the 60th-97th percentiles
+of the sizes above u (`flpm.internal.splicedSize`; Behrens, Lopes &
+Gamerman, Stat. Model. 4 (2004) 227; Scarrott & MacDonald, REVSTAT 10
+(2012) 33). On the 16 scans the data place t at the 81st-97th percentile;
+the tail then rests on the same pores as an exponential above the 90th
+percentile and predicts as well for the scanned volume, and better for
+four times that volume. B1 changes by at most about 7 % against the
+exponential tail. A zone with fewer than 45 pores above u falls back to
+the exponential above the 75th percentile (`'SizeModel', 'exponential'`
+forces it).
+
+**Bar-to-bar scatter of the count.** The number of pores in a bar is
+Poisson, with a mean that itself varies between bars (gamma, coefficient
+of variation c, `'CountCoV'`), i.e. a negative-binomial count. c is
+estimated from the counts in five equal slabs of the scan,
+c = √max(s² − m, 0)/m, capped at 1. In the closed form,
+P_s = (1 + c²Λ)^(−1/c²); in the Monte Carlo each bar draws its mean count
+once. Because slab-to-slab scatter also reflects clustering, c partly
+double counts it; with a single scan this cannot be separated.
+
+**Ring and core.** When the largest pores near the surface differ from
+those of the interior (contour versus hatch porosity), one population
+mixes two tails. The pores with centres less than 0.1R below the surface
+(`'RingDepth'`) form the ring. A likelihood-ratio test of exponential
+tails above the common 90th percentile (each zone ≥ 20 pores) splits the
+population when p < 0.01 (`'Zones', 'auto'`); each zone is then fitted on
+its own, with its depth range as bounds. `flpm.fatigueLimit` takes both
+zones; in a smaller bar the core is cut at the new radius.
+
+**Clustered positions.** The centres of the pores above u are tested
+against independent positions by `flpm.extras.fitClustering` (cylinder
+window, radial intensity so that near-surface porosity is not mistaken
+for clustering, 39 simulations). If Poisson is rejected (p ≤ 0.05) and
+the mean cluster size exceeds 1.05, the fitted Thomas process is used for
+the locations (`'Clustering', 'auto'`); above 3000 pores a random subset
+is fitted and μ is scaled back (independent thinning). Sizes are drawn
+independently of location within a cluster. The interaction of
+clustered pores is the tool's own model (continuous interaction factor
+with link-up on contact, above). On 110 real clusters from the scans it
+gave a median 5 % lower strength than the largest single pore, against
+17 % for Murakami's envelope rule, which is conservative. Under the
+tool's model clustering lowers B1 by about 2-7 %.
+
+**Surface tail both ways.** Measured valley depths cannot tell an
+unbounded exponential tail from a bounded one. With profiles,
+`flpm.fatigueLimit` reports the exponential result and, when a
+generalised Pareto fit gives a negative shape k (a largest possible
+valley u − σ/k), also the result with that bounded tail
+(`P.boundedSurface`, `'SurfaceTail', 'both'`). The difference is a
+measure of how much the prediction rests on the extrapolation.
+
+**[Rv RSm] input.** All valleys are identical; the shielding by their
+neighbours is already in Murakami's Y_R, so one valley per bar is placed
+and no interaction between valleys is computed, which would count the
+shielding twice. This route cannot tell surfaces with the same Rv and RSm
+apart; profiles should be used where they exist.
 
 ## Statistical sample size
 
