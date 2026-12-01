@@ -27,10 +27,15 @@ function out = fatigueLife(stressRange, defects, mat, opts)
 %   l the difference of the El Haddad lengths of dKth,lc and dKth,eff
 %   (Y = 0.65). A crack grows once F2*dK >= dKth,eff with
 %   F2 = 1 - (1 - U)(1 - exp(-Da/l)); below dKth it is arrested.
-%   Neighbouring cracks multiply K by a continuous interaction factor
-%   (Kachanov's method, flpm.internal.interactionFactor); cracks whose
-%   projections touch link up and are re-characterised after BS 7910
-%   (flpm.internal.coalesce). The run ends with
+%   Neighbouring cracks and the free surface multiply K by a continuous
+%   interaction factor (flpm.internal.interactionFactor: Kachanov's
+%   two-crack solution with geometry functions fitted to FE). Cracks whose
+%   projections touch link up into one defect, the convex hull of the two
+%   (flpm.internal.coalesce). A pair or a sub-surface pore therefore
+%   passes two checks before it fails: a crack must start (K with
+%   interaction against the threshold of a short crack) and, once the
+%   ligament is crossed, the merged defect must keep growing (its K
+%   against the threshold built up over the ligament). The run ends with
 %     failure   Kmax >= KIC, with K not amplified by neighbours; in a
 %               finite body (opts.Body, flpm.body) also when the
 %               net-section stress reaches sigma0
@@ -66,7 +71,7 @@ S.dK = s * field(S, c) .* Y0 .* sqrt(pi * A0);
 
 N = 0;
 nSteps = 0;
-gRef = struct('id', [], 'a', [], 'gam', [], 'tol', []);
+gRef = struct('id', [], 'a', [], 'pairs', [], 'tol', []);
 hist = zeros(opts.RecordHistory * 1024, 3);
 frames = struct('N', {}, 'size', {}, 'depth', {}, 'position', {}, ...
     'axial', {}, 'id', {}, 'dK', {}, 'gamma', {}, 'aspect', {}, 'tilt', {});
@@ -80,10 +85,11 @@ while true
     % interaction factor, re-evaluated when a crack has grown by more than
     % 2 Eta (1 %) of its size since the last evaluation
     if ~isequal(gRef.id, S.id) || any(abs(S.a - gRef.a) > gRef.tol)
-        gRef = struct('id', S.id, 'a', S.a, 'gam', flpm.internal.interactionFactor(S), ...
-            'tol', 2 * opts.Eta * S.a);
+        [~, pairs] = flpm.internal.interactionFactor(S);
+        gRef = struct('id', S.id, 'a', S.a, 'pairs', pairs, 'tol', 2 * opts.Eta * S.a);
     end
-    gam = gRef.gam;
+    % the pair terms are reused; the free-surface term follows the ligament
+    gam = flpm.internal.interactionFactor(S, gRef.pairs);
     Y = Y .* gam;                      % interaction amplifies or shields K
     sv = s * field(S, c);              % local stress range of every defect
     S.dK = sv .* Y .* sqrt(pi * A);
@@ -239,8 +245,8 @@ end
 function dN = stepSize(S, rate, cls, c, opts)
 % Largest increment such that no crack advances by more than Eta of its
 % governing length (its size; the closure length while the R-curve builds
-% up) and that contact between discs and the near-surface and surface
-% transitions are resolved.
+% up) and that contact between discs and the break-through to the
+% surface are resolved.
 eta = opts.Eta;
 g = rate > 0;
 len = S.a;
@@ -267,14 +273,9 @@ if n > 1
         dN = min(dN, min(allow(mask) ./ v(mask)));
     end
 end
-% internal -> near-surface (h = z/(1 + 1/proximity)) and -> surface (h = z)
+% internal -> surface (h = z): the ligament is crossed in halving steps
 for j = find(g & cls < 2).'
-    if cls(j) == 0
-        rStar = S.z(j) / (1 + 1/c.proximity);
-    else
-        rStar = S.z(j);
-    end
-    dN = min(dN, (0.5 * max(rStar - h(j), 0) + small(j)) / vr(j));
+    dN = min(dN, (0.5 * max(S.z(j) - h(j), 0) + small(j)) / vr(j));
 end
 dN = min(max(dN, opts.MinStep), opts.MaxStep);
 end

@@ -32,13 +32,19 @@ K = Y σ √(π A), where A is the effective √area.
 
 | Class | Condition | A | Y |
 |---|---|---|---|
-| Internal | ligament h = z − r > r/0.8 | √area | 0.5 |
-| Near-surface | 0 < h ≤ r/0.8 | √(π r (z + r)/2), the half-ellipse enclosing the defect and its ligament | 0.65 |
+| Internal | ligament t = z − r > 0 | √area | 0.5 × F_sub (below) |
 | Surface-breaking | z ≤ r | √(area of the disc below the surface) | 0.65 |
 
-A is continuous where a disc touches the surface. Murakami's proximity rule
-gives a step at h = r/0.8. That step is what makes a pore just inside the
-proximity band the most severe position.
+A pore close to the surface stays an internal defect while its ligament
+is intact. The free surface raises its K by the factor F_sub (section
+Flaw interaction; 1.28 at a ligament of 0.1 r, 1.06 at 0.5 r, 1.02 at
+1 r). Once a crack has grown through the ligament it is a surface crack,
+judged against the threshold it has built up on the way. Murakami's
+proximity rule (a pore with a ligament below r/0.8 is a surface defect
+that includes the ligament, Y 0.65) is the limit of this for thin
+ligaments; until 1 Dec 2026 the tool applied it over the whole band,
+which FE shows to be 15 to 55 % high in K for ligaments of 0.1 to 1 r
+while the ligament is intact.
 
 Roughness valleys are described in the section Surface roughness.
 
@@ -58,89 +64,138 @@ F     = 1 − (1 − U^m)(1 − e^(−Δa/l))
 * Once ΔK ≤ ΔKth the crack is arrested: it does not grow. The 1e-12 m/cycle
   creep of the 2023–2025 code is not used.
 
-## Flaw interaction (continuous interaction factor, link-up on contact)
+## Flaw interaction (interaction factor, link-up on contact, two checks)
 
-Each defect is the equivalent penny crack of radius r = √area/√π in the
-plane normal to the load, centred at (position, depth, axial). Two
-mechanisms act at every increment.
+Each defect is the ellipse of its projection on the plane normal to the
+load (a disc of radius r = √area/√π without an aspect ratio), centred at
+(position, depth, axial). The geometry functions below were fitted on
+1 Dec 2026 to 399 three-dimensional FE models (quadratic tetrahedra, K_I
+along the whole front by displacement extrapolation, mesh and read-off
+distance scaled with the local gap). The FE reproduces Irwin's ellipse,
+Kachanov & Laures 1989 / Fabrikant 1987 (coplanar discs), Isida 1985 /
+Zhan & Wang 2006 (stacked discs) and Newman & Raju 1981 (surface cracks)
+to about 1 %. Errors are the function divided by FE, minus one.
 
-**1. Interaction (K amplification or shielding).** Every crack's ΔK is
-multiplied by its interaction factor γ ≥ 0, which follows continuously
-from the spacing, size ratio and offset of its neighbours. γ is computed
-with Kachanov's method of average tractions (Kachanov, Int. J. Solids
-Struct. 23 (1987) 23; Kachanov & Laures, Int. J. Fract. 41 (1989) 289):
+**1. Two cracks** (`flpm.internal.pairInteraction`). Kachanov's method of
+average tractions for two penny cracks (Int. J. Solids Struct. 23 (1987)
+23; Kachanov & Laures, Int. J. Fract. 41 (1989) 289) is kept:
 
 ```
-p_i = 1 + Σ_j Λ_ij p_j,     Λ_ij = ⟨σ̂_j⟩ over crack i
-t_i(P) = 1 + Σ_j p_j σ̂_j(P)          (traction on crack i)
+p_i = 1 + Λ_ij p_j,     Λ_ij = ⟨σ̂_j⟩ over crack i
+t_i(P) = 1 + p_j σ̂_j(P)              (traction on crack i)
 K_i(Q) = 1/(π√(πr)) ∫ t_i(P) √(r² − ρ_P²)/|PQ|² dA      (Galin; Kassir & Sih)
-γ_i = max_Q K_i(Q) / K_i,alone
+γ_ij = max_Q K_i(Q) / K_i,alone
 ```
 
-σ̂_j is the exact normal stress of a penny crack under unit pressure
-(Sneddon's closed form, `flpm.internal.pennyStress`, checked against
-numerical Hankel integration to 5 digits). The weight-function integral is
-evaluated with its singularity subtracted (the kernel integrates to 2π r)
-on a 32 × 64 area-uniform grid at 24 front points.
+σ̂_j is Sneddon's stress of a penny crack under unit pressure
+(`flpm.internal.pennyStress`). It is exact enough for discs. For
+elongated pores the equal-area disc at the true centre is wrong by −29 to
++13 % (90 % of random pairs), so the two discs are given an effective
+radius and the true gap:
 
-| Configuration (equal cracks) | γ (this code) | Note |
-|---|---|---|
-| coplanar, edge gap 0.1 r | 1.29 | converged reference 1.292 |
-| coplanar, edge gap 0.5 r | 1.06 | converged reference 1.064 |
-| coaxial (stacked), 0.25 r apart | 0.74 | shielding; reference 0.744 |
-| coaxial, 1 r apart | 0.83 | shielding |
-| edge gap > 4 (r₁ + r₂) | 1 | cut-off, amplification < ~1 % |
+1. u is the unit vector between the centres; each ellipse has the
+   half-extent h_par along u and h_perp across u.
+2. Effective radius ρ = h_perp (b/c)^0.27 (b ≤ c the semi-axes).
+3. Gap g = shortest distance between the two ellipses; if the projections
+   overlap, g = d − h_par,i − h_par,j < 0 (d the centre distance).
+4. The discs of radii ρ_i, ρ_j are placed at the centre distance
+   ρ_i + ρ_j + g, or max(0, ρ_i + ρ_j + g ρ_k/h_par,k) when g < 0 (k the
+   crack with the smaller h_par), with the true offset H along the load.
+5. For g > 0, (γ − 1) is multiplied by 1 + 0.66 exp(−(e/ρ_min)/0.06),
+   e = √(g² + H²), because average tractions under-predict K at small
+   gaps (1.27 instead of 1.30 at 0.1 r).
 
-The "converged reference" values are from the same formulation on a
-4-times finer grid.
+| Checked on | Error |
+|---|---|
+| 335 cracks in the pairs used for the fit | median −0.3 %, 90 % within −4.5 to +2.1 % |
+| 110 cracks in random pairs not used for the fit | median −0.7 %, 90 % within −11 to +4.5 % |
+| spheroidal pores with a ring crack, coplanar / offset | −0.7 to +4.8 % / −7.5 to −0.3 % |
 
-**Check against 3D FE (19 Nov 2026).** The cracks were modelled as thin
-oblate cavities (half-thickness 0.03 r) in a block under remote tension,
-using the MATLAB PDE Toolbox with linear tetrahedra
-(`validation/fe/feCrackK.m`). K was taken from the crack-opening
-displacement by displacement extrapolation. γ_FE is K of the pair divided
-by K of the same crack alone, with the same mesh settings.
+Range of the fit: gap from 0.05 ρ, aspect ratio to 4, size ratio to 0.25,
+offset to 2.5 ρ. The largest errors (to −38 %) are small pores mostly
+hidden under a larger one on a plane about 0.3 r away.
 
-| Configuration (equal cracks) | γ, FE | γ, this code |
-|---|---|---|
-| single crack, K / Sneddon | 0.97 (±2.5 % around the front) | 1 |
-| coplanar, edge gap 0.1 r | 1.27 / 1.25 | 1.29 |
-| coplanar, edge gap 0.5 r | 1.07 / 1.06 | 1.06 |
-| stacked, 0.25 r apart | 0.72 | 0.74 |
-| offset: in-plane centre distance 2.2 r, 0.5 r apart along the load | 1.13 / 1.12 | 1.10 |
+**2. Several neighbours** (`flpm.internal.interactionFactor`). Each
+neighbour raises K on the part of the front that faces it, so the pair
+effects are summed as angular profiles and not as numbers:
 
-The factor agrees with FE to within 3 %, which is inside the FE accuracy.
-It is kept as it is, with no correction. Gaps below 0.1 r, and a pair of unequal cracks (r₂ = 0.5 r₁), could not
-be run within the 16 GB of memory available. Such pairs link up after a
-very small amount of growth, so they matter little for the life. Published SIF tables (Kachanov & Laures 1989) were not accessible; the
-factor was instead checked against 3D FE (below). The method
-is known to be accurate to a few percent down to gaps of about 0.1 r and
-to under-predict the amplification at smaller gaps.
+```
+γ_i = 1 + max_θ Σ_j (γ_ij − 1) s(Δθ_j, x_j)
+s = s∞ + (1 − s∞)/(1 + (Δθ/Δ0)²),   s∞ = 0.054 + 0.0106 ln x (0.02 … 0.6),   Δ0 = 57.3° x^0.353
+```
 
-γ is re-evaluated whenever any crack has grown by more than 1 % since the
-last evaluation.
+Δθ_j is the angle from the direction of neighbour j and
+x_j = √(g² + H²)/ρ_i (not below 0.03). A shielding neighbour (γ_ij < 1)
+acts all round the front. Pairs farther apart than 4 (r_i + r_j) between
+edges are left out (amplification below about 1 %). Against FE: 12
+clusters of 3 to 5 discs −2.4 to +0.3 % (the plain sum of the pair
+factors is up to 35 % high); 20 clusters of scanned pores −2.2 to +1.5 %.
+The pair terms are re-evaluated whenever a crack has grown by more than
+1 %.
 
-**2. Link-up (coalescence).** Cracks are combined only when their
-projections on the plane normal to the load touch and their planes are
-aligned (the BS 7910 alignment rule, H ≤ 0.5 (l₁ + l₂) with l = 2r). The
-linked crack is re-characterised as in BS 7910: the rectangle containing
-both projections, idealised as its inscribed ellipse (half-axes c, h), and
-stored as the equal-area crack √area = √(π c h) at the centre of the
-rectangle. It takes the largest member extension; the member with the
-largest ΔK names it. Link-up is transitive.
+**3. Free surface** (`flpm.internal.surfaceFactor`). A crack with an
+intact ligament t to the surface has
 
-This replaces the earlier binary BS 7910 combination rules (s ≤ min(l₁, l₂)
-side by side, s ≤ a₁ + a₂ stacked), which merge cracks across a gap and
-are known to be conservative for AM porosity (ORNL, doi:10.2172/1985290,
-~40 % higher K from the bounding flaw). The interaction across a gap is now
-the computed γ.
+```
+F_sub = 1 + 0.0552 / (X^0.743 (1 + 0.467 X)^2.257),   X = t/ρ_s,   ρ_s = w (min(w,h)/max(w,h))^0.407
+```
+
+(w, h the half-extents along and normal to the surface). In the sum of
+item 2 the surface is one more neighbour of strength F_sub − 1, in the
+direction of the surface, with x = 2t/w. Against FE: 32 sub-surface
+cracks (4 shapes, ligament 0.05 to 2 r) −3.7 to +6.3 %; 18 spheroidal
+pores −5.7 to +5.6 %. The surface is flat in these models; roughness and
+the curvature of the bar are not in F_sub.
+
+**4. Link-up** (`flpm.internal.coalesce`). Cracks become one defect when
+their projections touch, their planes are aligned (H ≤ 0.5 (l₁ + l₂),
+l = 2r, the BS 7910 alignment rule as quoted in secondary sources; the
+standard itself was not accessible), and they lie in one plane or a crack
+has started to grow from one of them. The merged defect is the convex
+hull of the projections, with
+
+```
+K = 1.07 × 0.5 σ √(π √A_hull)
+```
+
+(FE of 14 merged shapes: 1.04 to 1.08 times Murakami's formula up to an
+aspect ratio of 3, 0.99 at 4). It is carried as an ellipse of the area of
+the hull with the aspect ratio and centre of the containing rectangle,
+keeps the largest member extension, and is named by the member with the
+largest ΔK. Link-up is transitive.
+
+**5. The merge rule: two checks.** No merge distance is chosen. A pair,
+or a pore below the surface, fails only if it passes two checks, both of
+which the growth calculation applies by itself:
+
+* *Start.* A crack must start at the ligament: K with the interaction
+  factor (items 1 to 3) against the threshold of a short crack.
+* *Continuation.* When the ligament is crossed the pair is one defect
+  (item 4), or the pore a surface crack (Y = 0.65). It must keep growing:
+  its K against the threshold built up over the ligament.
+
+For a thick ligament the pair behaves as separate pores with interaction.
+For a ligament much shorter than the build-up length of the threshold
+the merged defect meets a threshold that has hardly risen, which is
+Murakami's and BS 7910's "treat as one defect". Those rules merge at gaps
+of about one radius, where FE gives an interaction of 1.02 and the merged
+defect a K 1.44 times that of the single pore.
+
+Pores whose projections overlap on different planes shield or amplify
+each other (FE: 0.69 to 1.44, median about 1.0) until a crack starts;
+then they link up.
 
 **Limitations (to confirm).**
 
-* The free surface is not included in the interaction. It enters only
-  through Murakami's Y and A of each crack. A near-surface pair is
-  therefore treated as in an infinite body, and the front points above
-  the surface are not excluded from the maximum.
+* All FE is elastic and gives K_I only. Shear on offset planes is
+  ignored, and nothing here shows how a ligament actually breaks.
+* The angular profile for neighbours on other planes and the handling of
+  shielding neighbours in a cluster are assumptions (two FE clusters with
+  a neighbour on another plane: −2.4 and −1.5 %).
+* Surface-breaking cracks interact with their neighbours as full ellipses
+  in an infinite body; F_sub applies only while the ligament is intact.
+* The front advances uniformly, although the interaction raises K only on
+  the part of the front that faces the neighbour.
 * Roughness valleys are in the same set. A valley interacts with pores
   as a penny crack of its depth; valleys do not interact with each other
   here, because their mutual shielding is in their geometry factor
@@ -348,14 +403,14 @@ opts = flpm.options('Body', B);
   `flpm.weakestLink` still integrates the field at the defect centres.
 * **Finite section.** Y is multiplied by the ratio of a round-bar
   solution to its small-crack limit, so Murakami's factors remain the
-  limit for small defects. Surface and near-surface cracks: Forman &
+  limit for small defects. Surface cracks: Forman &
   Shivakumar (ASTM STP 905, 1986),
   F = 0.92 (2/π) sec B √(tan B / B) [0.752 + 2.02x + 0.37(1 − sin B)³],
   B = πx/2, with x the depth of the deepest point over D (the function of
   the published model). Internal cracks: Benthem & Koiter's penny crack
   in a round bar, (1 + λ/2 − 5λ²/8 + 0.421λ³)/((1 + λ)√(1 − λ)), with
   λ = 2r/D (exact for a central crack; the proximity of an internal crack
-  to the free surface is left to Murakami's near-surface rule).
+  to the free surface is F_sub, Flaw interaction).
   The correction is 0.3 % at a depth of 0.1 mm in a 7.3 mm bar and 33 %
   at a quarter of the diameter: it does not change fatigue strengths
   (arrest), it shortens finite lives and brings K to K_IC before the net
@@ -409,12 +464,10 @@ enters in four places (`flpm.internal.shape`, `stressIntensity`).
   area the shape therefore changes K by less than 10 % up to c/b = 5,
   which is the basis of the √area parameter.
 * **Surface rules.** The half-extent of the ellipse towards the surface
-  replaces the radius in the surface-breaking and near-surface rules
-  (ligament ≤ h/0.8), and the enclosing half-ellipse uses the two
-  extents. This is the larger effect: a defect pointing at the surface
-  becomes near-surface (Y 0.5 → 0.65, larger area) at a depth where the
-  same defect lying along the surface is internal. For surface and
-  near-surface defects the effective √area is limited to √10 times the
+  replaces the radius in the surface-breaking rule and sets the ligament
+  in F_sub, so a defect pointing at the surface has the thinner ligament.
+  At the same ligament a defect lying along the surface is amplified
+  more (FE). For surface defects the effective √area is limited to √10 times the
   depth of the deepest point (Murakami's limit for shallow, wide cracks;
   quoted from memory, to be checked against the source).
 * **Growth.** The front advances uniformly, so both semi-axes grow by the
@@ -422,11 +475,11 @@ enters in four places (`flpm.internal.shape`, `stressIntensity`).
   of the published model).
 * **Link-up.** Contact is tested along the line of centres with the
   radius of each ellipse in that direction; the merged crack is the
-  ellipse inscribed in the containing rectangle (BS 7910), with its
-  aspect ratio and orientation.
+  convex hull of the members (Flaw interaction, item 4).
+* **Interaction.** The pair factor uses the orientation of each ellipse
+  (Flaw interaction, item 1).
 
-Not included: the interaction factor between neighbours uses the discs
-of equal area; surface-breaking defects (and roughness valleys) keep
+Not included: surface-breaking defects (and roughness valleys) keep
 Y = 0.65 without a shape factor; `flpm.weakestLink` treats all defects
 as discs (use `flpm.monteCarlo` for populations with an aspect ratio).
 
@@ -459,7 +512,8 @@ as discs (use `flpm.monteCarlo` for populations with an aspect ratio).
 With crack arrest, a part fails at the smallest stress at which any defect
 cannot arrest. `flpm.arrestMap` tabulates that stress for an isolated
 defect, Δσ_w(√area, ζ = z/r), on a log-size × relative-depth grid. The
-grid is split at Murakami's proximity limit, where Δσ_w jumps.
+grid is finest just below the surface (ζ from 1 to 2.25), where Δσ_w
+changes quickly with the ligament.
 `flpm.weakestLink` then gives the strength distribution without sampling:
 
 ```

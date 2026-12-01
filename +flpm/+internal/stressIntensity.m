@@ -10,16 +10,25 @@ function [Y, A, cls, fw] = stressIntensity(S, D)
 %   from flpm.internal.shape; a disc has b = c = h = w = r.
 %     surface-breaking  z <= h      A = sqrt(area of the ellipse below the
 %                                       surface), Y = 0.65
-%     near-surface      z - h <= h/0.8  A = sqrt(pi w (z + h)/2), the
-%                                       half-ellipse enclosing the defect
-%                                       and its ligament, Y = 0.65
 %     internal          otherwise   A = S.a, Y = 0.5 phi
-%   cls: 0 internal, 1 near, 2 surface.
+%   cls: 0 internal, 2 surface.
+%
+%   A pore close to the surface stays an internal defect while its
+%   ligament is intact; the free surface then raises its K through
+%   flpm.internal.interactionFactor (factor F of
+%   flpm.internal.surfaceFactor). When a crack has grown through the
+%   ligament it is a surface crack (Y = 0.65) with the threshold it has
+%   built up on the way. Murakami's rule (a defect with a ligament below
+%   h/0.8 is a surface defect that includes the ligament) is the limit of
+%   this for thin ligaments.
+%
+%   Linked cracks (S.env > 0, flpm.internal.coalesce) have
+%   Y = 0.5 S.env as internal defects, without the aspect-ratio factor.
 %
 %   Aspect ratio. phi = (c/b)^(-1/4) (pi/2) / E(k), k^2 = 1 - (b/c)^2, is
 %   the largest K of the embedded elliptical crack (Irwin, end of the
 %   minor axis) relative to the disc of the same area: 1.09 at c/b = 2,
-%   1.00 at 5, 0.87 at 10. For surface and near-surface defects A is
+%   1.00 at 5, 0.87 at 10. For surface defects A is
 %   limited to sqrt(10) times the depth of the deepest point (Murakami's
 %   limit for shallow, wide cracks).
 %
@@ -31,38 +40,35 @@ function [Y, A, cls, fw] = stressIntensity(S, D)
 %   Finite section (D given). Y is multiplied by fw, the ratio of a
 %   round-bar solution to its small-crack limit, so that Murakami's
 %   factors remain the limit of small defects:
-%     surface, near-surface   Forman & Shivakumar (ASTM STP 905, 1986),
+%     surface                 Forman & Shivakumar (ASTM STP 905, 1986),
 %         F = 0.92 (2/pi) sec(B) sqrt(tan(B)/B) [0.752 + 2.02 x + 0.37 (1 - sin B)^3],
 %         x = depth of the deepest point / D, B = pi x / 2
 %     internal                Benthem & Koiter, penny crack in a round bar,
 %         fw = (1 + L/2 - 5 L^2/8 + 0.421 L^3) / ((1 + L) sqrt(1 - L)),
 %         L = 2 r / D (exact for a central crack). Proximity of an
 %         internal crack to the free surface is not part of this
-%         correction; it is Murakami's near-surface rule above.
+%         correction; it is flpm.internal.surfaceFactor.
 k = flpm.internal.constants();
 [b, c, h, w] = flpm.internal.shape(S);
 z = S.z;
 surf = z <= h;
-near = ~surf & (z - h) <= h / k.proximity;
 
 A = S.a;
 ar = c ./ b;
 [~, E] = ellipke(1 - 1 ./ ar.^2);
 Y = k.Yinternal * ar.^(-0.25) .* (pi/2) ./ E;
+if isfield(S, 'env')
+    Y(S.env > 0) = k.Yinternal * S.env(S.env > 0);
+end
 if any(surf)
     t = max(z(surf) ./ h(surf), -1);
     inside = b(surf) .* c(surf) .* (acos(-t) + t .* sqrt(max(1 - t.^2, 0)));
     A(surf) = sqrt(inside);
     Y(surf) = k.Ysurface;
 end
-if any(near)
-    A(near) = sqrt(pi * w(near) .* (z(near) + h(near)) / 2);
-    Y(near) = k.Ysurface;
-end
-sn = surf | near;
+sn = surf;
 A(sn) = min(A(sn), sqrt(10) * (z(sn) + h(sn)));
 cls = zeros(size(A));
-cls(near) = 1;
 cls(surf) = 2;
 
 % Roughness valleys: K = F sigma sqrt(pi h) while the crack is a long

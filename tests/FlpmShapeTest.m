@@ -23,15 +23,17 @@ classdef FlpmShapeTest < matlab.unittest.TestCase
             tc.verifyEqual(Y2, Y(2), 'RelTol', 1e-12);
         end
 
-        function tiltDecidesNearSurface(tc)
-            % the same defect is internal lying along the surface and
-            % near-surface when it points at it
-            d = flpm.defectSet([0.06 0.06], 0.1, 0, 'Aspect', 3, 'Tilt', [0 90]);
-            [~, A, cls] = flpm.internal.stressIntensity(flpm.internal.prepareState(d));
-            tc.verifyEqual(cls.', [0 1]);
-            tc.verifyGreaterThan(A(2), A(1));
-            a = flpm.fatigueStrength(flpm.defectSet(0.06, 0.1, 0, 'Aspect', 3, 'Tilt', 0), tc.mat);
-            b = flpm.fatigueStrength(flpm.defectSet(0.06, 0.1, 0, 'Aspect', 3, 'Tilt', 90), tc.mat);
+        function tiltDecidesTheLigament(tc)
+            % the same sub-surface defect is more severe when it points at
+            % the surface (thinner ligament) than lying along it
+            d = flpm.defectSet([0.06 0.06], 0.065, 0, 'Aspect', 3, 'Tilt', [0 90]);
+            S = flpm.internal.prepareState(d);
+            [~, ~, cls] = flpm.internal.stressIntensity(S);
+            tc.verifyEqual(cls.', [0 0]);
+            g = flpm.internal.interactionFactor(S);
+            tc.verifyGreaterThan(g(2), g(1));
+            a = flpm.fatigueStrength(flpm.defectSet(0.06, 0.065, 0, 'Aspect', 3, 'Tilt', 0), tc.mat);
+            b = flpm.fatigueStrength(flpm.defectSet(0.06, 0.065, 0, 'Aspect', 3, 'Tilt', 90), tc.mat);
             tc.verifyLessThan(b.stress, a.stress);
         end
 

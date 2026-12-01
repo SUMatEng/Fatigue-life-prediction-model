@@ -1,0 +1,195 @@
+classdef FlpmInteractionTest < matlab.unittest.TestCase
+    %FLPMINTERACTIONTEST  Pair, cluster and free-surface interaction, and the
+    %   merge rule, against 3D finite-element solutions (docs/MODEL.md).
+    %
+    %   The FE values are K of a crack with its neighbours divided by K of
+    %   the same crack alone on the same mesh (P2 tetrahedra; validated
+    %   against Irwin, Kachanov & Laures, Isida and Newman & Raju to about
+    %   1 %). Lengths are in units of the radius of the first crack.
+
+    properties (Constant)
+        % ax1 by1 | x2 y2 H | ax2 by2 | function (crack 1, 2) | FE (crack 1, 2)
+        % semi-axes ax along x, by along y; second crack centred at (x2, y2),
+        % its plane H away along the load
+        Pairs = [ ...
+            1 1    2.2    0      0    1      1       1.1668 1.1668  1.1682 1.1658   % coplanar discs
+            1 1    2.1    0      0    1      1       1.3044 1.3044  1.3045 1.3019
+            1 1    3.0    0      0    1      1       1.0232 1.0232  1.0250 1.0201
+            1 1    0      0      0.5  1      1       0.7691 0.7691  0.7610 0.7610   % stacked discs
+            1 1    0      0      1.5  1      1       0.8783 0.8783  0.8838 0.8830
+            1 1    1.6    0      0    0.5    0.5     1.1262 1.3621  1.1388 1.3621   % unequal discs
+            2 1    4.1    0      0    2      1       1.2612 1.2612  1.2723 1.2690   % ellipses, tip to tip
+            2 1    3.05   0      0    1      1       1.5231 1.3963  1.4899 1.4283
+            2 1    3.2    0      0    1      2       1.3136 1.1069  1.2901 1.1385
+            1 2    1.6    0      0    0.5    1       1.1885 1.5243  1.2256 1.5573   % side by side
+            2 1    1.8596 1.8596 0    2      1       1.4135 1.4135  1.4769 1.4725   % diagonal
+            1 1    2.2    0      1.5  1      1       1.0113 1.0113  1.0130 1.0121   % offset planes
+            1 1    3.3    0      1.5  2      2       1.0599 1.0110  1.0599 1.0129
+            1 2    2.3    0      1.0  1      2       1.0777 1.0777  1.0699 1.0698
+            1 2    0      0      0.5  1      2       0.7620 0.7620  0.7814 0.7822
+            3 1    3.9373 0      0.3  0.4160 0.4160  1.0165 1.0549  1.0059 1.0729   % random pairs
+            1 2    2.6005 0      0    0.8089 2.4268  1.0752 1.0645  1.0647 1.0673
+            1 1.5  0.6355 0      1.0  0.5204 0.5204  1.0005 0.8817  1.0026 0.8716];
+    end
+
+    methods (Test)
+        function pairFunctionReproducesReference(tc)
+            % the MATLAB function against the reference implementation
+            % that was fitted to the FE
+            P = tc.Pairs;
+            for k = 1:size(P, 1)
+                [g1, g2] = pairOf(P(k, :), 0);
+                tc.verifyEqual([g1 g2], P(k, 8:9), 'AbsTol', 2e-3, sprintf('pair %d', k));
+            end
+        end
+
+        function pairFunctionMatchesFE(tc)
+            P = tc.Pairs;
+            e = zeros(size(P, 1), 2);
+            for k = 1:size(P, 1)
+                [g1, g2] = pairOf(P(k, :), 0);
+                e(k, :) = [g1 g2] ./ P(k, 10:11) - 1;
+            end
+            tc.verifyLessThan(max(abs(e(:))), 0.07);
+            tc.verifyLessThan(abs(median(e(:))), 0.01);
+        end
+
+        function pairIsInvariantToRotation(tc)
+            % turning the whole pair in its plane changes nothing (this is
+            % what exercises the tilt of the ellipses)
+            P = tc.Pairs([8 9 11 16], :);
+            for k = 1:size(P, 1)
+                [a1, a2] = pairOf(P(k, :), 0);
+                [b1, b2] = pairOf(P(k, :), 0.7);
+                tc.verifyEqual([b1 b2], [a1 a2], 'RelTol', 2e-3);
+            end
+        end
+
+        function gapIsTheShortestDistance(tc)
+            E = @(s, z, b, c, t) struct('s', s, 'z', z, 'b', b, 'c', c, 'tilt', t);
+            [~, ~, gap] = flpm.internal.pairInteraction(E(0, 0, 1, 2, 0), E(4.3, 0, 1, 2, 0), 0);
+            tc.verifyEqual(gap, 0.3, 'AbsTol', 1e-3);
+            [~, ~, gap] = flpm.internal.pairInteraction(E(0, 0, 1, 2, pi/2), E(2.3, 0, 1, 2, pi/2), 0);
+            tc.verifyEqual(gap, 0.3, 'AbsTol', 1e-3);
+            % overlapping projections: negative
+            [~, ~, gap] = flpm.internal.pairInteraction(E(0, 0, 1, 2, 0), E(3, 0, 1, 2, 0), 0.4);
+            tc.verifyEqual(gap, -1, 'AbsTol', 1e-9);
+        end
+
+        function elongatedPoresDifferFromEqualAreaDiscs(tc)
+            % two 2:1 ellipses, same centres: tip to tip they interact, side
+            % by side at the same centre distance hardly; equal-area discs
+            % cannot tell the two apart
+            a = sqrt(pi * 2);
+            S = struct('a', [a; a], 's', [0; 4.2], 'z', [1e4; 1e4], 'y', [0; 0], ...
+                'a0', [a; a], 'ar0', [2; 2], 'tilt', [0; 0]);
+            tip = flpm.internal.interactionFactor(S);
+            S.tilt = [pi/2; pi/2];
+            side = flpm.internal.interactionFactor(S);
+            tc.verifyGreaterThan(tip(1), 1.10);
+            tc.verifyLessThan(side(1), 1.03);
+        end
+
+        function clustersMatchFE(tc)
+            % discs of unit radius; the first is the one examined. Columns
+            % x y axial. Pair effects add as angular profiles, not as numbers.
+            C = {[0 0 0; 2.2 0 0; -2.2 0 0],                         1.1793   % row of three
+                 [0 0 0; 2.2 0 0; 1.1 1.9053 0],                     1.2164   % triangle
+                 [0 0 0; 2.2 0 0; -2.2 0 0; 0 2.2 0; 0 -2.2 0],      1.2318   % cross of five
+                 [0 0 0; 2.2 0 0; -1.5 0 0.5],                       1.2043   % one on another plane
+                 [0 0 0; 2.5 0 0; -2.5 0 0],                         1.0661
+                 [0 0 0; 2.5 0 0; 1.25 2.1651 0],                    1.0912
+                 [0 0 0; 2.5 0 0; -2.5 0 0; 0 2.5 0; 0 -2.5 0],      1.0970};
+            for k = 1:size(C, 1)
+                X = C{k, 1};  n = size(X, 1);
+                S = struct('a', sqrt(pi) * ones(n, 1), 's', X(:, 1), 'z', 1e4 + X(:, 2), 'y', X(:, 3));
+                g = flpm.internal.interactionFactor(S);
+                tc.verifyEqual(g(1), C{k, 2}, 'RelTol', 0.03, sprintf('cluster %d', k));
+            end
+            % the sum of the pair factors would be far too high for the cross
+            S = struct('a', sqrt(pi) * [1; 1], 's', [0; 2.2], 'z', [1e4; 1e4], 'y', [0; 0]);
+            g2 = flpm.internal.interactionFactor(S);
+            tc.verifyGreaterThan(1 + 4 * (g2(1) - 1), 1.6);
+        end
+
+        function neighbourAndSurfaceMatchFE(tc)
+            % a disc with its ligament to the free surface (0.3 r, 1 r) and
+            % a neighbour on the far side (gap 0.2 r, 0.5 r)
+            C = [0.3 0.2 1.1894; 1.0 0.2 1.1718; 0.3 0.5 1.1063; 1.0 0.5 1.0660];
+            for k = 1:size(C, 1)
+                z1 = 1 + C(k, 1);
+                S = struct('a', sqrt(pi) * [1; 1], 's', [0; 0], 'z', [z1; z1 + 2 + C(k, 2)], 'y', [0; 0]);
+                g = flpm.internal.interactionFactor(S);
+                tc.verifyEqual(g(1), C(k, 3), 'RelTol', 0.02);
+            end
+        end
+
+        function cachedPairTermsGiveTheSameFactor(tc)
+            d = flpm.defectSet([0.05 0.04 0.06], [0.05 0.08 0.2], [0 0.07 0.1], 'Axial', [0 0.01 0.03], ...
+                'Aspect', [1 2 1.5], 'Tilt', [0 30 80]);
+            S = flpm.internal.prepareState(d);
+            [g, info] = flpm.internal.interactionFactor(S);
+            tc.verifyEqual(flpm.internal.interactionFactor(S, info), g, 'RelTol', 1e-12);
+            tc.verifyEqual(info.pairs, 3);
+        end
+    end
+
+    methods (Test, TestTags = {'Solver'})
+        function pairPassesTwoChecks(tc)
+            % Two equal coplanar pores. Far apart they are single pores. As
+            % the gap closes the strength falls continuously, and it never
+            % falls below the strength of the two pores merged from the
+            % start (the hull, judged against the short-crack threshold).
+            mat = flpm.material('Ti64-AN');
+            a = 0.06;  r = a / sqrt(pi);
+            one = flpm.fatigueStrength(flpm.defectSet(a, 1, 0), mat).stress;
+            gaps = [3 1 0.5 0.2 0.1 0.05];
+            s = arrayfun(@(g) flpm.fatigueStrength(flpm.defectSet([a a], 1, [0 (2 + g) * r]), mat).stress, gaps);
+            touching = flpm.fatigueStrength(flpm.defectSet([a a], 1, [0 2 * r]), mat).stress;
+            tc.verifyEqual(s(1), one, 'RelTol', 0.02);
+            tc.verifyTrue(all(diff(s) <= 0.1));
+            tc.verifyGreaterThanOrEqual(min(s), touching - 0.1);
+            tc.verifyLessThan(touching, 0.9 * one);
+        end
+
+        function subSurfacePorePassesTwoChecks(tc)
+            % A pore below the surface: with a thick ligament it is an
+            % internal pore; as the ligament thins the strength falls
+            % towards that of the pore open to the surface with its
+            % ligament, and not below it.
+            mat = flpm.material('Ti64-AN');
+            a = 0.06;  r = a / sqrt(pi);
+            deep = flpm.fatigueStrength(flpm.defectSet(a, 2, 0), mat).stress;
+            lig = [3 1 0.5 0.2 0.05];
+            s = arrayfun(@(t) flpm.fatigueStrength(flpm.defectSet(a, (1 + t) * r, 0), mat).stress, lig);
+            open = flpm.fatigueStrength(flpm.defectSet(a, r, 0), mat).stress;
+            tc.verifyEqual(s(1), deep, 'RelTol', 0.02);
+            tc.verifyTrue(all(diff(s) <= 0.1));
+            tc.verifyGreaterThanOrEqual(s(end), open - 0.5);
+            tc.verifyLessThan(open, deep);
+        end
+
+        function stackedPoresShieldUntilACrackStarts(tc)
+            % two pores whose projections overlap, half a radius apart along
+            % the load, are not weaker than one pore
+            mat = flpm.material('Ti64-AN');
+            a = 0.06;  r = a / sqrt(pi);
+            one = flpm.fatigueStrength(flpm.defectSet(a, 1, 0), mat).stress;
+            two = flpm.fatigueStrength(flpm.defectSet([a a], 1, [0 0.2 * r], 'Axial', [0 0.5 * r]), mat).stress;
+            tc.verifyGreaterThanOrEqual(two, one - 0.1);
+        end
+    end
+end
+
+function [g1, g2] = pairOf(p, turn)
+% pair factors of one row of Pairs, with the pair turned by 'turn' (rad)
+R = [cos(turn) -sin(turn); sin(turn) cos(turn)];
+c2 = R * [p(3); p(4)];
+E1 = ell(0, 0, p(1), p(2), turn);
+E2 = ell(c2(1), c2(2), p(6), p(7), turn);
+[g1, g2] = flpm.internal.pairInteraction(E1, E2, p(5));
+end
+
+function E = ell(s, z, ax, by, turn)
+E = struct('s', s, 'z', z, 'b', min(ax, by), 'c', max(ax, by), 'tilt', turn + (by > ax) * pi / 2);
+end
