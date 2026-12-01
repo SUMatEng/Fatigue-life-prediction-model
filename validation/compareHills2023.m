@@ -3,6 +3,7 @@ function R = compareHills2023(dataFolder, varargin)
 %
 %   R = compareHills2023(dataFolder)
 %   R = compareHills2023(dataFolder, 'NumBars', 40, 'Seed', 1)
+%   R = compareHills2023(dataFolder, 'LRcurve', [])   % El Haddad length
 %
 %   Hills, Malcolm, Dhansay & Becker, Int. J. Fatigue 175 (2023) 107774:
 %   EOS M280 Ti-6Al-4V, 920 C / 2 h, chemically etched 0, 5, 15 and 90 min,
@@ -21,8 +22,11 @@ ip = inputParser;
 ip.addParameter('NumBars', 40);
 ip.addParameter('Seed', 1);
 ip.addParameter('GaugeLength', 10);
+ip.addParameter('LRcurve', 'default');   % R-curve build-up length (mm); [] = El Haddad rule
 ip.parse(varargin{:});
 o = ip.Results;
+mat = flpm.material('Ti64-AN');
+if ~ischar(o.LRcurve), mat.lRcurve = o.LRcurve; end
 
 T = readtable(fullfile(dataFolder, 'Collated_Porosity_Database', 'XCT_Pore_Data_rebuilt.csv'));
 ids = {'Ti64_M280_SU_J_S1', 'Ti64_M280_SU_J_S2', 'Ti64_M280_SU_J_S3'};
@@ -51,7 +55,7 @@ for k = 1:numel(cond)
         surf = fullfile({f.folder}, {f.name});
     end
     t0 = tic;
-    Q = flpm.fatigueLimit('Ti64-AN', 'Diameter', D, 'GaugeLength', o.GaugeLength, ...
+    Q = flpm.fatigueLimit(mat, 'Diameter', D, 'GaugeLength', o.GaugeLength, ...
         'Pores', P, 'Surface', surf, 'SurfaceTail', 'exponential', 'LoadRatio', 0.1, ...
         'RunOut', 5e6, 'NumBars', o.NumBars, 'Seed', o.Seed);
     q = Q.quantiles;
