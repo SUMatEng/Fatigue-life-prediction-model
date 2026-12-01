@@ -46,15 +46,22 @@ Roughness valleys are described in the section Surface roughness.
 
 ```
 da/dN = C1 F ΔK^(m−p) (ΔK − ΔKth)^p,     a = √area
-F     = 1 − (1 − U^m)(1 − e^(−Δa/l))
-ΔKth  = ΔKth,eff + (ΔKth,lc − ΔKth,eff)(1 − e^(−Δa/l))
+F     = 1 − (1 − U^m)(1 − e^(−√(Δa/l)))
+ΔKth  = ΔKth,eff + (ΔKth,lc − ΔKth,eff)(1 − e^(−√(Δa/l)))
 ΔK    = Y Δσ √(π (A + rp)),   rp = (1/6π)(Kmax/σ0)²     [Acta Eq. 12]
 ```
 
 * U is Newman's closure ratio. l is the difference of the El Haddad
   lengths for ΔKth,lc and ΔKth,eff with Y = 0.65.
 * A crack starts to grow when F₂ΔK ≥ ΔKth,eff, with
-  F₂ = 1 − (1 − U)(1 − e^(−Δa/l)).
+  F₂ = 1 − (1 − U)(1 − e^(−√(Δa/l))).
+* The build-up goes with √(Δa/l), not Δa/l (decision of 1 Dec 2026). An
+  exponential in Δa/l has a finite slope at Δa = 0, so cracks from defects
+  smaller than ΔKth,eff·l / (2(ΔKth,lc − ΔKth,eff)) can never arrest and the
+  strength against defect size has a kink there (slope −0.50 to −0.27
+  within 10 % of size for Ti64-AN). The square-root form rises steeply at
+  first, arrest is possible from any defect size and the curve is smooth.
+  The form is a choice, not a fit to measured cyclic R-curve data.
 * Once ΔK ≤ ΔKth the crack is arrested: it does not grow. The 1e-12 m/cycle
   creep of the 2023–2025 code is not used.
 

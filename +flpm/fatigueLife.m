@@ -19,14 +19,18 @@ function out = fatigueLife(stressRange, defects, mat, opts)
 %   Model (after Acta Mater. 237 (2022) 118189 and Mater. Des. 266 (2026)
 %   116162; single form, see docs/MODEL.md):
 %     da/dN = C1 F dK^(m-p) (dK - dKth)^p        a = sqrt(area)
-%     F     = 1 - (1 - U^m)(1 - exp(-Da/l))
-%     dKth  = dKth,eff + (dKth,lc - dKth,eff)(1 - exp(-Da/l))
+%     F     = 1 - (1 - U^m)(1 - exp(-sqrt(Da/l)))
+%     dKth  = dKth,eff + (dKth,lc - dKth,eff)(1 - exp(-sqrt(Da/l)))
 %     dK    = Y dSigma sqrt(pi (A + rp)),  rp = (1/6pi)(Kmax/sigma0)^2
 %   with Y and the effective sqrt(area) A from Murakami's half-space rules
 %   (flpm.internal.stressIntensity), U from Newman's closure function and
 %   l the difference of the El Haddad lengths of dKth,lc and dKth,eff
 %   (Y = 0.65). A crack grows once F2*dK >= dKth,eff with
-%   F2 = 1 - (1 - U)(1 - exp(-Da/l)); below dKth it is arrested.
+%   F2 = 1 - (1 - U)(1 - exp(-sqrt(Da/l))); below dKth it is arrested.
+%   The build-up in sqrt(Da/l) rises steeply at first, so a crack can
+%   arrest from a defect of any size and the strength varies smoothly
+%   with defect size (an exponential in Da/l cannot arrest cracks from
+%   defects below a critical size and gives a kink there).
 %   Da is the advance of the crack front (the uniform growth of the
 %   semi-axes, flpm.internal.shape), not the increase of sqrt(area).
 %   Neighbouring cracks multiply K by a continuous interaction factor
@@ -218,7 +222,7 @@ dK = s .* Y .* sqrt(pi * A);
 [kmax, U, isOpen] = local(S, c, s);
 rp = c.rpFactor * (dK .* kmax / mat.sigma0).^2;
 dKg = s .* Y .* sqrt(pi * (A + rp));
-decay = exp(-S.ext / c.l);
+decay = exp(-sqrt(max(S.ext, 0) / c.l));    % steep start of the build-up
 [C1, dKe, dKl, noCl] = flpm.internal.growthParameters(S, mat);
 U = U .* ones(size(S.a));
 U(noCl) = 1;
@@ -255,10 +259,14 @@ function dN = stepSize(S, rate, cls, c, opts)
 % transitions are resolved.
 eta = opts.Eta;
 g = rate > 0;
-len = S.a;
-building = S.ext < 5 * c.l;
-len(building) = min(len(building), c.l);
-dN = min(eta * len(g) ./ rate(g));
+adv = eta * S.a;
+% while the R-curve builds up, q = sqrt(ext/l) advances by at most dq per
+% increment, which resolves its steep start (front advance = da/sqrt(pi))
+dq = 0.02;
+q = sqrt(max(S.ext, 0) / c.l);
+building = q < 5;
+adv(building) = min(adv(building), sqrt(pi) * (2 * q(building) * dq + dq^2) * c.l);
+dN = min(adv(g) ./ rate(g));
 
 r = S.a / sqrt(pi);
 vr = rate / sqrt(pi);              % upper bound of the front advance
