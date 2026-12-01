@@ -137,46 +137,51 @@ classdef FlpmInteractionTest < matlab.unittest.TestCase
     methods (Test, TestTags = {'Solver'})
         function pairPassesTwoChecks(tc)
             % Two equal coplanar pores. Far apart they are single pores. As
-            % the gap closes the strength falls continuously, and it never
-            % falls below the strength of the two pores merged from the
-            % start (the hull, judged against the short-crack threshold).
+            % the gap closes the strength falls to that of the two pores
+            % merged from the start (the hull, judged against the
+            % short-crack threshold) and stays there: a thin ligament is
+            % no protection, and no gap makes the pair much weaker than
+            % the merged defect.
             mat = flpm.material('Ti64-AN');
             a = 0.06;  r = a / sqrt(pi);
             one = flpm.fatigueStrength(flpm.defectSet(a, 1, 0), mat).stress;
-            gaps = [3 1 0.5 0.2 0.1 0.05];
+            gaps = [8 1 0.5 0.2 0.05];
             s = arrayfun(@(g) flpm.fatigueStrength(flpm.defectSet([a a], 1, [0 (2 + g) * r]), mat).stress, gaps);
             touching = flpm.fatigueStrength(flpm.defectSet([a a], 1, [0 2 * r]), mat).stress;
             tc.verifyEqual(s(1), one, 'RelTol', 0.02);
-            tc.verifyTrue(all(diff(s) <= 0.1));
-            tc.verifyGreaterThanOrEqual(min(s), touching - 0.1);
+            tc.verifyTrue(all(diff(s(1:3)) < 0));
             tc.verifyLessThan(touching, 0.9 * one);
+            tc.verifyEqual(s(4:5), touching * [1 1], 'RelTol', 0.03);
         end
 
         function subSurfacePorePassesTwoChecks(tc)
             % A pore below the surface: with a thick ligament it is an
-            % internal pore; as the ligament thins the strength falls
-            % towards that of the pore open to the surface with its
-            % ligament, and not below it.
+            % internal pore; as the ligament thins the strength falls to
+            % that of the pore open to the surface, and stays there.
             mat = flpm.material('Ti64-AN');
             a = 0.06;  r = a / sqrt(pi);
-            deep = flpm.fatigueStrength(flpm.defectSet(a, 2, 0), mat).stress;
-            lig = [3 1 0.5 0.2 0.05];
+            lig = [20 1 0.5 0.1 0.02];
             s = arrayfun(@(t) flpm.fatigueStrength(flpm.defectSet(a, (1 + t) * r, 0), mat).stress, lig);
+            deep = flpm.fatigueStrength(flpm.defectSet(a, 5, 0), mat).stress;
             open = flpm.fatigueStrength(flpm.defectSet(a, r, 0), mat).stress;
             tc.verifyEqual(s(1), deep, 'RelTol', 0.02);
-            tc.verifyTrue(all(diff(s) <= 0.1));
-            tc.verifyGreaterThanOrEqual(s(end), open - 0.5);
-            tc.verifyLessThan(open, deep);
+            tc.verifyTrue(all(diff(s(1:3)) < 0));
+            tc.verifyLessThan(open, 0.9 * deep);
+            tc.verifyEqual(s(4:5), open * [1 1], 'RelTol', 0.03);
         end
 
-        function stackedPoresShieldUntilACrackStarts(tc)
-            % two pores whose projections overlap, half a radius apart along
-            % the load, are not weaker than one pore
+        function stackedPoresLinkOnlyAfterACrackStarts(tc)
+            % Two pores whose projections overlap, on planes one radius
+            % apart: they shield each other, so a crack starts at a higher
+            % stress than from the same two pores in one plane; once it
+            % has started they link up. The pair is therefore at least as
+            % strong as the coplanar pair, and its onset is higher.
             mat = flpm.material('Ti64-AN');
             a = 0.06;  r = a / sqrt(pi);
-            one = flpm.fatigueStrength(flpm.defectSet(a, 1, 0), mat).stress;
-            two = flpm.fatigueStrength(flpm.defectSet([a a], 1, [0 0.2 * r], 'Axial', [0 0.5 * r]), mat).stress;
-            tc.verifyGreaterThanOrEqual(two, one - 0.1);
+            flat = flpm.fatigueStrength(flpm.defectSet([a a], 1, [0 0.5 * r]), mat);
+            stack = flpm.fatigueStrength(flpm.defectSet([a a], 1, [0 0.5 * r], 'Axial', [0 r]), mat);
+            tc.verifyGreaterThan(stack.onset, flat.onset);
+            tc.verifyGreaterThanOrEqual(stack.stress, flat.stress - 0.1);
         end
     end
 end

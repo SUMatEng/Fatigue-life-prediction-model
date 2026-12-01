@@ -26,7 +26,7 @@ classdef FlpmShapeTest < matlab.unittest.TestCase
         function tiltDecidesTheLigament(tc)
             % the same sub-surface defect is more severe when it points at
             % the surface (thinner ligament) than lying along it
-            d = flpm.defectSet([0.06 0.06], 0.065, 0, 'Aspect', 3, 'Tilt', [0 90]);
+            d = flpm.defectSet([0.06 0.06], 0.065, [0 5], 'Aspect', 3, 'Tilt', [0 90]);
             S = flpm.internal.prepareState(d);
             [~, ~, cls] = flpm.internal.stressIntensity(S);
             tc.verifyEqual(cls.', [0 0]);

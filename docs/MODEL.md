@@ -131,7 +131,7 @@ edges are left out (amplification below about 1 %). Against FE: 12
 clusters of 3 to 5 discs −2.4 to +0.3 % (the plain sum of the pair
 factors is up to 35 % high); 20 clusters of scanned pores −2.2 to +1.5 %.
 The pair terms are re-evaluated whenever a crack has grown by more than
-1 %.
+1 %, or has closed a tenth of the gap to its nearest neighbour.
 
 **3. Free surface** (`flpm.internal.surfaceFactor`). A crack with an
 intact ligament t to the surface has
@@ -144,8 +144,9 @@ F_sub = 1 + 0.0552 / (X^0.743 (1 + 0.467 X)^2.257),   X = t/ρ_s,   ρ_s = w (mi
 item 2 the surface is one more neighbour of strength F_sub − 1, in the
 direction of the surface, with x = 2t/w. Against FE: 32 sub-surface
 cracks (4 shapes, ligament 0.05 to 2 r) −3.7 to +6.3 %; 18 spheroidal
-pores −5.7 to +5.6 %. The surface is flat in these models; roughness and
-the curvature of the bar are not in F_sub.
+pores −5.7 to +5.6 %. Below X = 0.05, the thinnest ligament modelled,
+F_sub is held at its value there (1.49 for a disc). The surface is flat
+in these models; roughness and the curvature of the bar are not in F_sub.
 
 **4. Link-up** (`flpm.internal.coalesce`). Cracks become one defect when
 their projections touch, their planes are aligned (H ≤ 0.5 (l₁ + l₂),
