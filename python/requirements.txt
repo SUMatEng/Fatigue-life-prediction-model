@@ -1,0 +1,5 @@
+numpy>=2.0
+scipy>=1.13
+pandas>=2.2
+numba>=0.60      # optional: pair-interaction kernels; without it a numpy fallback runs about 4x slower
+pytest>=8        # tests only
