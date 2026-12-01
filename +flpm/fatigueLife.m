@@ -86,10 +86,7 @@ while true
     % grown by more than 2 Eta (1 %) of its size since the last evaluation
     if ~isequal(gRef.id, S.id) || any(abs(S.a - gRef.a) > gRef.tol)
         [~, pairs] = flpm.internal.interactionFactor(S);
-        % ... or closed a tenth of the gap to its nearest neighbour, where
-        % the factor changes quickly
-        gRef = struct('id', S.id, 'a', S.a, 'pairs', pairs, ...
-            'tol', min(2 * opts.Eta * S.a, 0.1 * sqrt(pi) * pairs.gap));
+        gRef = struct('id', S.id, 'a', S.a, 'pairs', pairs, 'tol', 2 * opts.Eta * S.a);
     end
     % the pair terms are reused; the free-surface term follows the ligament
     gam = flpm.internal.interactionFactor(S, gRef.pairs);

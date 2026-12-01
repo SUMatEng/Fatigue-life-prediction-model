@@ -131,7 +131,7 @@ edges are left out (amplification below about 1 %). Against FE: 12
 clusters of 3 to 5 discs −2.4 to +0.3 % (the plain sum of the pair
 factors is up to 35 % high); 20 clusters of scanned pores −2.2 to +1.5 %.
 The pair terms are re-evaluated whenever a crack has grown by more than
-1 %, or has closed a tenth of the gap to its nearest neighbour.
+1 %; the surface term is re-evaluated at every increment.
 
 **3. Free surface** (`flpm.internal.surfaceFactor`). A crack with an
 intact ligament t to the surface has

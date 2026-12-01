@@ -78,10 +78,8 @@ function info = pairTerms(S, b, c, h, rough)
 %          crack; NaN where a row is padded)
 %   dSurf  angle of th from the direction of the free surface, degrees
 %   pairs  number of pairs
-%   gap    smallest in-plane gap of every crack to a neighbour that it
-%          can link with (Inf without one)
 n = numel(S.a);
-info = struct('pairs', 0, 'rows', zeros(0, 1), 'T', [], 'dSurf', [], 'gap', Inf(n, 1));
+info = struct('pairs', 0, 'rows', zeros(0, 1), 'T', [], 'dSurf', []);
 if n < 2, return, end
 r = flpm.internal.alignRadius(S);
 D = sqrt((S.s - S.s.').^2 + (S.z - S.z.').^2 + (S.y - S.y.').^2);
@@ -102,9 +100,6 @@ for q = 1:m
     H = abs(S.y(i) - S.y(j));
     [gi, gj, gap, ri, rj] = flpm.internal.pairInteraction(Ei, Ej, H);
     e = hypot(max(gap, 0), H);
-    if gap > 0 && H <= r(i) + r(j)
-        info.gap([i j]) = min(info.gap([i j]), gap);
-    end
     t0 = atan2(S.z(j) - S.z(i), S.s(j) - S.s(i));
     ii(2*q - 1) = i;  amp(2*q - 1) = gi - 1;  dirn(2*q - 1) = t0;       x(2*q - 1) = e / ri;
     ii(2*q)     = j;  amp(2*q)     = gj - 1;  dirn(2*q)     = t0 + pi;  x(2*q)     = e / rj;
