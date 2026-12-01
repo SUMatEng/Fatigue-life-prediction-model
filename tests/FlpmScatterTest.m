@@ -15,7 +15,12 @@ classdef FlpmScatterTest < matlab.unittest.TestCase
 
     methods (Test)
         function thresholdScatter(tc)
-            m = tc.mat; m.dKth_cov = 0.1;
+            % With the measured R-curve length a 60 um pore in Ti64-AB sits
+            % near the onset curve (dKth,eff), so scatter in dKth,lc barely
+            % moves it (std ~1.4 MPa). The El Haddad length (lRcurve = [])
+            % scales with dKth,lc and gives the spread this test checks.
+            b = tc.mat; b.lRcurve = [];
+            m = b; m.dKth_cov = 0.1;
             [mats, w] = flpm.internal.thresholdNodes(m);
             tc.verifyNumElements(mats, 7);
             tc.verifyEqual(sum(w), 1, 'AbsTol', 1e-12);
@@ -23,7 +28,7 @@ classdef FlpmScatterTest < matlab.unittest.TestCase
             tc.verifyEqual(sum(w .* log(f).^2), log(1.01), 'RelTol', 1e-9);  % lognormal variance
             % Monte Carlo: per-simulation draw, independent of the sampling stream
             p = flpm.defectPopulation('volumetric', 'Size', 0.06, 'Depth', 0.5, 'Count', 1);
-            T0 = flpm.monteCarlo(p, tc.mat, 'SurfaceLength', 10, 'NumSimulations', 40, 'Seed', 2);
+            T0 = flpm.monteCarlo(p, b, 'SurfaceLength', 10, 'NumSimulations', 40, 'Seed', 2);
             T1 = flpm.monteCarlo(p, m, 'SurfaceLength', 10, 'NumSimulations', 40, 'Seed', 2);
             tc.verifyLessThan(std(T0.stress), 1e-6);
             tc.verifyGreaterThan(std(T1.stress), 5);
