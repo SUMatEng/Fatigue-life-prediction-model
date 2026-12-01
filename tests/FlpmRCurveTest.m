@@ -20,9 +20,7 @@ classdef FlpmRCurveTest < matlab.unittest.TestCase
             tc.verifyGreaterThan(s, on);
 
             % closed form: largest stress at which the crack still arrests
-            k = flpm.internal.constants();
-            l = ((mat.dKth_lc / (k.Ysurface * mat.dSigma_e))^2 ...
-                - (mat.dKth_eff / (k.Ysurface * mat.dSigma_e))^2) / pi;   % m
+            l = mat.lRcurve * 1e-3;                               % m
             e = [0, logspace(-10, -2, 4000)];                    % front advance, m
             Kth = mat.dKth_eff + (mat.dKth_lc - mat.dKth_eff) * (1 - exp(-sqrt(e / l)));
             ref = zeros(size(a));
@@ -31,6 +29,20 @@ classdef FlpmRCurveTest < matlab.unittest.TestCase
             end
             % (the plastic-zone term and the finite run-out life are not in it)
             tc.verifyEqual(s, ref, 'RelTol', 0.05);
+        end
+
+        function measuredLengthIsUsed(tc)
+            % lRcurve sets the build-up length; [] falls back to the
+            % difference of the El Haddad lengths (shorter, so stronger)
+            d = flpm.defectSet(0.1, 3, 0);
+            mat = flpm.material('Ti64-AN');
+            sMeas = flpm.fatigueStrength(d, mat).stress;
+            sEH = flpm.fatigueStrength(d, flpm.material('Ti64-AN', 'lRcurve', [])).stress;
+            sLong = flpm.fatigueStrength(d, flpm.material('Ti64-AN', 'lRcurve', 2 * mat.lRcurve)).stress;
+            tc.verifyGreaterThan(sEH, sMeas);
+            tc.verifyGreaterThan(sMeas, sLong);
+            tc.verifyEqual(mat.lRcurve, 0.45);
+            tc.verifyEqual(flpm.material('AlSi10Mg-AB').lRcurve, 0.15);
         end
     end
 end

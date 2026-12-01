@@ -57,8 +57,9 @@ F     = 1 − (1 − U^m)(1 − e^(−√(Δa/l)))
 ΔK    = Y Δσ √(π (A + rp)),   rp = (1/6π)(Kmax/σ0)²     [Acta Eq. 12]
 ```
 
-* U is Newman's closure ratio. l is the difference of the El Haddad
-  lengths for ΔKth,lc and ΔKth,eff with Y = 0.65.
+* U is Newman's closure ratio. l is the build-up length `mat.lRcurve`
+  (see *R-curve length* below); with `lRcurve = []` it is the difference of
+  the El Haddad lengths for ΔKth,lc and ΔKth,eff with Y = 0.65.
 * A crack starts to grow when F₂ΔK ≥ ΔKth,eff, with
   F₂ = 1 − (1 − U)(1 − e^(−√(Δa/l))).
 * The build-up goes with √(Δa/l), not Δa/l (decision of 1 Dec 2026). An
@@ -67,7 +68,37 @@ F     = 1 − (1 − U^m)(1 − e^(−√(Δa/l)))
   strength against defect size has a kink there (slope −0.50 to −0.27
   within 10 % of size for Ti64-AN). The square-root form rises steeply at
   first, arrest is possible from any defect size and the curve is smooth.
-  The form is a choice, not a fit to measured cyclic R-curve data.
+  Measured cyclic R-curves of PBF-LB AlSi10Mg support this start: power-law
+  fits ΔKth = A(Δa/Δa_LC)^b + ΔKth,eff give b = 0.48 (as-built, R = 0.1) and
+  0.37 to 0.57 for other conditions (Roveda et al., Int. J. Fatigue 175
+  (2023) 107808, Table A2), i.e. close to a square root.
+
+### R-curve length (decision of 1 Dec 2026)
+
+The build-up length l is fitted to measured cyclic R-curves, not derived
+from El Haddad lengths (which gave 12 µm for AlSi10Mg-AB, 15 µm for
+Ti64-AB and 76.5 µm for Ti64-AN):
+
+| Material | l (mm) | Source and fit |
+|---|---|---|
+| AlSi10Mg-AB | 0.15 | Roveda et al. (2023), as-built, R = 0.1: A = 0.44, b = 0.48, Δa_LC = 0.71 mm; least squares of 1 − e^(−√(Δa/l)) to the normalised power law over 0–3 mm |
+| Ti64-AB, Ti64-AN | 0.45 | Patriarca et al., Adv. Eng. Mater. 26 (2024) 2400447: 80 % of ΔKth,stab at 200 µm, 90 % at 500 µm, ΔK(Δa=0)/ΔKth,stab ≈ 0.6–0.7; the two points give l = 260–1200 µm, 450 µm for a ratio of 0.65 |
+
+**Caveat (transfer from long to small cracks).** These R-curves are
+measured on long through-thickness cracks grown from EDM notches after
+compression precracking (single-edge bending specimens), under plane
+strain over most of the front. A small three-dimensional crack growing from
+a pore builds up closure along a shorter, curved front, partly under plane
+stress where it meets the free surface, and inside a sealed pore. Whether
+it needs the same extension is not established. In addition, precracking
+methods cannot resolve extensions below about 0.1 mm (Perghem et al.,
+FFEMS 48 (2025) 3185), so the start of the curve is inferred from the fit,
+not measured. The Ti-6Al-4V curves are for heat-treated material
+(740 °C/130 min and 650 °C/2 h); no as-built R-curve was available, so the
+same length is used for Ti64-AB. Effect on the single-pore limit relative
+to the El Haddad-derived lengths: AlSi10Mg −2 % at 60 µm, −10 % at 500 µm;
+Ti-6Al-4V −6 to −21 % (docs and figures in the KT calibration folder of
+the project).
 * Once ΔK ≤ ΔKth the crack is arrested: it does not grow. The 1e-12 m/cycle
   creep of the 2023–2025 code is not used.
 
@@ -610,8 +641,9 @@ Kolmogorov–Smirnov tests.
 ## Scatter sources
 
 * **Threshold:** `mat.dKth_cov` is the coefficient of variation of
-  ΔK_th,lc between specimens (lognormal, median ΔK_th,lc). Through the
-  El Haddad length, it also scatters the closure length l. Monte Carlo
+  ΔK_th,lc between specimens (lognormal, median ΔK_th,lc). When l comes
+  from the El Haddad lengths (`lRcurve = []`) it also scatters l; a
+  measured `lRcurve` is not scattered. Monte Carlo
   draws it once per simulation from its own random stream. The weakest
   link integrates over it by 7-point Gauss–Hermite quadrature, with one
   arrest map per node. ΔK_th,eff is kept fixed. **Flag:** whether the

@@ -24,8 +24,9 @@ function out = fatigueLife(stressRange, defects, mat, opts)
 %     dK    = Y dSigma sqrt(pi (A + rp)),  rp = (1/6pi)(Kmax/sigma0)^2
 %   with Y and the effective sqrt(area) A from Murakami's half-space rules
 %   (flpm.internal.stressIntensity), U from Newman's closure function and
-%   l the difference of the El Haddad lengths of dKth,lc and dKth,eff
-%   (Y = 0.65). A crack grows once F2*dK >= dKth,eff with
+%   l the build-up length mat.lRcurve (fitted to measured cyclic R-curves;
+%   [] = the difference of the El Haddad lengths of dKth,lc and dKth,eff,
+%   Y = 0.65). A crack grows once F2*dK >= dKth,eff with
 %   F2 = 1 - (1 - U)(1 - exp(-sqrt(Da/l))); below dKth it is arrested.
 %   The build-up in sqrt(Da/l) rises steeply at first, so a crack can
 %   arrest from a defect of any size and the strength varies smoothly
@@ -200,11 +201,21 @@ if isfield(opts, 'Body') && ~isempty(opts.Body)
     c.sectionArea = opts.Body.sectionArea * 1e-6;      % m^2
     c.D = opts.Body.diameter * 1e-3;
 end
-a0  = (1/pi) * (mat.dKth_lc  / (k.Ysurface * mat.dSigma_e))^2;   % El Haddad
-a0e = (1/pi) * (mat.dKth_eff / (k.Ysurface * mat.dSigma_e))^2;
-c.l = a0 - a0e;
+c.l = rcurveLength(mat, k);
 c.rpFactor = k.rpFactor;
 c.proximity = k.proximity;
+end
+
+function l = rcurveLength(mat, k)
+% Length of the threshold build-up (m): measured (mat.lRcurve, mm) or the
+% difference of the El Haddad lengths of dKth,lc and dKth,eff.
+if isfield(mat, 'lRcurve') && ~isempty(mat.lRcurve)
+    l = mat.lRcurve * 1e-3;
+    return
+end
+a0  = (1/pi) * (mat.dKth_lc  / (k.Ysurface * mat.dSigma_e))^2;   % El Haddad
+a0e = (1/pi) * (mat.dKth_eff / (k.Ysurface * mat.dSigma_e))^2;
+l = a0 - a0e;
 end
 
 function e = frontAdvance(S)
