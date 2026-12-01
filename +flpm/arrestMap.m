@@ -10,10 +10,11 @@ function M = arrestMap(mat, opts, varargin)
 %   tabulates that single-defect strength, dSigma_w(sqrt(area), z), by
 %   flpm.fatigueStrength on a grid of size and relative depth
 %   zeta = z/r (r = sqrt(area)/sqrt(pi)), and interpolates it linearly in
-%   (log size, zeta, log dSigma_w). The grid is split at Murakami's
-%   proximity limit zeta_c = 1 + 1/0.8, where dSigma_w jumps; each side is
-%   interpolated separately. Defects deeper than the grid take the value
-%   at its deepest row (an internal defect far from the surface).
+%   (log size, zeta, log dSigma_w). The grid is finest just below the
+%   surface (zeta from 1 to 1 + 1/0.8), where the strength changes quickly
+%   with the ligament; the two parts of the grid are interpolated
+%   separately. Defects deeper than the grid take the value at its
+%   deepest row (an internal defect far from the surface).
 %
 %   Name-value pairs
 %     'SizeRange'    [min max] sqrt(area), mm                   [0.005 2]
@@ -38,8 +39,8 @@ o = ip.Results;
 k = flpm.internal.constants();
 zc = 1 + 1/k.proximity;
 sz = logspace(log10(o.SizeRange(1)), log10(o.SizeRange(2)), o.NumSizes)';
-zN = [linspace(0, 1, 11), linspace(1.05, zc, 13)];
-zN(end) = zc * (1 - 1e-9);                 % last near-surface point
+zN = [linspace(0, 1, 11), 1.01, 1.025, linspace(1.05, zc, 13)];
+zN(end) = zc * (1 - 1e-9);                 % last point of the fine part
 zD = [zc * (1 + 1e-9), linspace(2.5, 4, 4), linspace(5, o.MaxRelDepth, 4)];
 [A1, Z1] = ndgrid(sz, zN);
 [A2, Z2] = ndgrid(sz, zD);

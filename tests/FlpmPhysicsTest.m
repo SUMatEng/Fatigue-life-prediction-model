@@ -20,18 +20,25 @@ classdef FlpmPhysicsTest < matlab.unittest.TestCase
             tc.verifyEqual(A(3), a/sqrt(2), 'RelTol', 1e-12); % half disc
         end
 
-        function nearSurfaceRuleAndContinuity(tc)
+        function subSurfacePoreStaysInternal(tc)
+            % a pore with an intact ligament is an internal defect, however
+            % thin the ligament; the free surface raises its K instead
             a = 0.05e-3;  r = a/sqrt(pi);
-            zc = r + r/0.8;                                % proximity limit
-            S = state([a a], [zc*(1-1e-9), zc*(1+1e-9)]);
+            S = state([a a a], [1.01*r, 1.5*r, 3*r], [0 1e-2 2e-2]);   % far apart
             [Y, A, cls] = flpm.internal.stressIntensity(S);
-            tc.verifyEqual(cls(:).', [1 0]);
-            tc.verifyEqual(A(1), sqrt(pi*r*(zc + r)/2), 'RelTol', 1e-6);
-            tc.verifyEqual(Y(1), 0.65);
-            % near-surface envelope equals the disc when it touches the surface
-            S = state(a, r*(1+1e-12));
-            [~, A] = flpm.internal.stressIntensity(S);
-            tc.verifyEqual(A, a, 'RelTol', 1e-9);
+            tc.verifyEqual(cls(:).', [0 0 0]);
+            tc.verifyEqual(Y(:).', [0.5 0.5 0.5]);
+            tc.verifyEqual(A(:).', [a a a], 'RelTol', 1e-12);
+            g = flpm.internal.interactionFactor(S);
+            tc.verifyTrue(all(diff(g) < 0) && g(3) > 1 && g(3) < 1.01);
+            % FE of a disc below a flat surface, ligament 0.1, 0.2, 0.5, 1.25 r
+            F = flpm.internal.surfaceFactor([0.1 0.2 0.5 1.25], [1 1 1 1], [1 1 1 1]);
+            tc.verifyEqual(F, [1.271 1.153 1.053 1.013], 'RelTol', 0.01);
+            % elongated 2:1 along the surface and normal to it, ligament 0.2
+            F = flpm.internal.surfaceFactor([0.2 0.2], [2 1], [1 2]);
+            tc.verifyEqual(F, [1.263 1.122], 'RelTol', 0.04);
+            % a crack that breaks the surface has no such factor
+            tc.verifyEqual(flpm.internal.surfaceFactor([0 -0.3], [1 1], [1 1]), [1 1]);
         end
 
         function surfaceAreaDecreasesAsCentreRises(tc)
@@ -61,28 +68,52 @@ classdef FlpmPhysicsTest < matlab.unittest.TestCase
         end
 
         function linkUpAndRecharacterisation(tc)
-            % overlapping coplanar flaws link up; replaced by the ellipse
-            % inscribed in the containing rectangle (BS 7910)
+            % overlapping coplanar flaws link up into the convex hull of
+            % the two, with the envelope factor on Y
             a1 = 0.06e-3; a2 = 0.04e-3; r1 = a1/sqrt(pi); r2 = a2/sqrt(pi);
-            S = state([a1 a2], [0.5e-3 0.5e-3], [0, r1 + r2 - 0.1*r2]);
+            d = r1 + r2 - 0.1*r2;
+            S = state([a1 a2], [0.5e-3 0.5e-3], [0, d]);
             S.ext = [2e-6; 5e-6];  S.dK = [2; 1];
             [M, merged] = flpm.internal.coalesce(S);
             tc.verifyTrue(merged);
-            c = (2*r1 + 2*r2 - 0.1*r2)/2;  h = r1;
-            tc.verifyEqual(M.a, sqrt(pi*c*h), 'RelTol', 1e-12);
+            be = asin((r1 - r2)/d);                      % hull of two circles
+            hull = (r1 + r2)*d*cos(be) + r1^2*(pi/2 + be) + r2^2*(pi/2 - be);
+            tc.verifyEqual(M.a, sqrt(hull), 'RelTol', 1e-3);
+            c = (2*r1 + 2*r2 - 0.1*r2)/2;
             tc.verifyEqual(M.s, -r1 + c, 'RelTol', 1e-12);
+            tc.verifyEqual(M.ar0, c/r1, 'RelTol', 1e-12);
             tc.verifyEqual(M.ext, 5e-6);
             tc.verifyEqual(M.id, 1);
+            Y = flpm.internal.stressIntensity(M);
+            tc.verifyEqual(Y, 0.5 * 1.07, 'RelTol', 1e-12);
             % a gap, however small, is interaction, not link-up
             S = state([a1 a2], [0.5e-3 0.5e-3], [0, r1 + r2 + 0.05*r2]);
             [~, merged] = flpm.internal.coalesce(S);
             tc.verifyFalse(merged);
         end
 
-        function linkUpNeedsAlignedPlanes(tc)
+        function mergedDefectMatchesFE(tc)
+            % FE of the hull of two touching unit discs: K = 1.570 sigma
+            % (unit stress); of a disc and one of half its size: 1.381
+            S = state(sqrt(pi)*[1 1], [50 50], [0 2]);
+            M = flpm.internal.coalesce(S);
+            [Y, A] = flpm.internal.stressIntensity(M);
+            tc.verifyEqual(Y*sqrt(pi*A), 1.570, 'RelTol', 0.02);
+            S = state(sqrt(pi)*[1 0.5], [50 50], [0 1.5]);
+            M = flpm.internal.coalesce(S);
+            [Y, A] = flpm.internal.stressIntensity(M);
+            tc.verifyEqual(Y*sqrt(pi*A), 1.381, 'RelTol', 0.02);
+        end
+
+        function linkUpNeedsAlignedPlanesAndGrowth(tc)
+            % pores whose projections overlap on different planes are two
+            % defects until a crack grows from one of them (start check)
             a = 0.05e-3; r = a/sqrt(pi);
             S = state([a a], [0.5e-3 0.5e-3], [0 1.5*r]);
             S.y = [0; 1.9*r];                    % H <= 0.5 (l1 + l2)
+            [~, merged] = flpm.internal.coalesce(S);
+            tc.verifyFalse(merged);
+            S.ext = [0; 1e-9];
             [M, merged] = flpm.internal.coalesce(S);
             tc.verifyTrue(merged);
             tc.verifyEqual(M.y, 0.95*r, 'RelTol', 1e-12);
@@ -98,7 +129,7 @@ classdef FlpmPhysicsTest < matlab.unittest.TestCase
             M = flpm.internal.coalesce(S);
             tc.verifyNumElements(M.a, 1);
             tc.verifyEqual(M.id, 2);
-            tc.verifyEqual(M.a, sqrt(pi*(r + d)*r), 'RelTol', 1e-12);
+            tc.verifyEqual(M.a, sqrt(pi*r^2 + 2*r*2*d), 'RelTol', 1e-3);
         end
 
         function pennyCrackStressField(tc)
@@ -114,15 +145,15 @@ classdef FlpmPhysicsTest < matlab.unittest.TestCase
 
         function interactionFactorValues(tc)
             r = 1; a = sqrt(pi)*r;
-            st = @(s, y) struct('a', [a; a], 's', s(:), 'z', [5; 5], 'y', y(:));
+            st = @(s, y) struct('a', [a; a], 's', s(:), 'z', [1e4; 1e4], 'y', y(:));
             g = flpm.internal.interactionFactor(st([0 2.1], [0 0]));
-            tc.verifyEqual(g, [1 1]' * 1.29, 'RelTol', 0.03);       % gap 0.1 r
+            tc.verifyEqual(g, [1 1]' * 1.296, 'RelTol', 0.01);      % gap 0.1 r (Kachanov & Laures)
             g = flpm.internal.interactionFactor(st([0 2.5], [0 0]));
             tc.verifyEqual(g(1), 1.064, 'RelTol', 0.01);              % gap 0.5 r
-            g = flpm.internal.interactionFactor(st([0 0], [0 0.25]));
-            tc.verifyEqual(g(1), 0.744, 'RelTol', 0.04);              % coaxial, shielding
+            g = flpm.internal.interactionFactor(st([0 0], [0 0.5]));
+            tc.verifyEqual(g(1), 0.768, 'RelTol', 0.01);              % coaxial, shielding (Isida)
             g = flpm.internal.interactionFactor(st([0 30], [0 0]));
-            tc.verifyEqual(g, [1; 1]);                                % far apart
+            tc.verifyEqual(g, [1; 1], 'AbsTol', 1e-9);                % far apart
             % scale invariance
             S = st([0 2.3], [0 0.4]); S2 = S; S2.a = 1e-4*S.a; S2.s = 1e-4*S.s; S2.z = 1e-4*S.z; S2.y = 1e-4*S.y;
             tc.verifyEqual(flpm.internal.interactionFactor(S2), flpm.internal.interactionFactor(S), 'RelTol', 1e-9);

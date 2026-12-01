@@ -83,8 +83,10 @@ median(T.stress)
 By default the model needs no specimen dimension (half-space, uniform stress). `flpm.options('Body', flpm.body('roundBar', 'Diameter', 7.3, 'GaugeLength', 10))` makes it a 3D bar: see docs/MODEL.md, 3D body, and examples/example05_roundBar3D.m. `SurfaceLength` is only the amount
 of free surface one simulation represents, i.e. the statistical sample size.
 `'AxialLength'` (gauge length, mm) spreads defects along the load axis.
-Flaws interact in 3D through a continuous K interaction factor and link
-up when their projections touch (see docs/MODEL.md), and
+Flaws interact in 3D through a K interaction factor fitted to 3D finite
+elements (elongated pores, clusters and the free surface included) and
+link up when their projections touch; no merge distance is chosen (see
+docs/MODEL.md, Flaw interaction), and
 `'CountPerArea'` gives the count per mm² of surface. A measured set takes
 axial positions with `flpm.defectSet(size, depth, position, 'Axial', y)`.
 

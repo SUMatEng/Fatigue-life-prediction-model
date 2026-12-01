@@ -68,6 +68,7 @@ if isfield(defects, 'kfactor') && ~isempty(defects.kfactor)
     S.kf = kf;
 end
 S.d0 = S.a0 ./ sqrt(pi * S.ar0);   % initial depth of a valley (its short semi-axis)
+S.env = zeros(n, 1);               % linked crack: envelope factor on Y, else 0
 S.ext = zeros(n, 1);               % crack extension Delta a: advance of the front, m
 S.id  = (1:n)';                    % original index
 S.dK  = zeros(n, 1);               % last nominal dK
