@@ -337,6 +337,9 @@ end
 
 function M = joinSets(sets)
 % Concatenate defect sets (fields size, depth, position, axial, ...).
+for k = 1:numel(sets)       % K factor of irregular voids: 1 where a set has none
+    if ~isfield(sets{k}, 'kfactor'), sets{k}.kfactor = ones(size(sets{k}.size)); end
+end
 M = sets{1};
 fn = fieldnames(M);
 for k = 2:numel(sets)

@@ -55,6 +55,9 @@ function pop = defectPopulation(type, varargin)
 %                       is a negative binomial count). Needs 'poisson'.  [0]
 %     'Threshold'       discard sampled sizes <= u (peaks over threshold)
 %     'SizeBounds', 'DepthBounds'  truncation [1e-6 Inf], [0 Inf]
+%     'KFactor'         factor on K of every defect of the population [1];
+%                       1.10 for irregular lack-of-fusion voids
+%                       (flpm.internal.constants, Kirregular)
 %     'ShieldingFactor' surface: Y_R of the roughness valleys, defined with
 %                       the valley depth, K = Y_R s sqrt(pi Rv)
 %                       (flpm.roughnessShielding); 1.12 = unshielded notch.
@@ -86,6 +89,7 @@ ip.addParameter('Size', []);
 ip.addParameter('SizeOffset', 0, @(x) isscalar(x) && x >= 0);
 ip.addParameter('Depth', []);
 ip.addParameter('Aspect', []);
+ip.addParameter('KFactor', 1, @(x) isscalar(x) && isfinite(x) && x > 0);
 ip.addParameter('Tilt', []);
 ip.addParameter('Count', []);
 ip.addParameter('CountPerLength', []);
@@ -130,6 +134,7 @@ if pop.countCoV > 0 && ~strcmp(pop.countModel, 'poisson')
 end
 pop.threshold = r.Threshold;
 pop.aspect = [];
+pop.kFactor = r.KFactor;
 pop.tilt = [];
 pop.clustering = [];
 if ~isempty(r.Clustering)

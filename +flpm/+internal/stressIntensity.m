@@ -77,6 +77,9 @@ if isfield(S, 'F0')
     end
 end
 
+% Irregular voids: factor on K (S.kf, 1 for regular defects).
+if isfield(S, 'kf'), Y = Y .* S.kf; end
+
 fw = ones(size(A));
 if nargin > 1 && isfinite(D)
     x = min(max((z(sn) + h(sn)) / D, 1e-9), 0.9);

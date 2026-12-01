@@ -50,6 +50,7 @@ while numel(S.a) > 1
         S.tilt(rep) = (h > c) * pi / 2;
         if isfield(S, 'F0'), S.F0(rep) = NaN; end  % a linked crack is no longer a shielded valley
         S.ext(rep) = max(S.ext(m));
+        if isfield(S, 'kf'), S.kf(rep) = max(S.kf(m)); end
         S.dK(rep) = max(S.dK(m));
         keep(m(m ~= rep)) = false;
     end

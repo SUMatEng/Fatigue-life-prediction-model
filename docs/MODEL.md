@@ -58,6 +58,44 @@ F     = 1 − (1 − U^m)(1 − e^(−Δa/l))
 * Once ΔK ≤ ΔKth the crack is arrested: it does not grow. The 1e-12 m/cycle
   creep of the 2023–2025 code is not used.
 
+Δa in F, F₂ and ΔKth is the advance of the crack front, that is the
+uniform growth e of both semi-axes (`flpm.internal.shape`). Until
+1 Dec 2026 the code used the increase of √area instead, which is √π = 1.77
+times larger for a disc and built the threshold up too fast.
+
+## Flat-disk check (FE, 1 Dec 2026)
+
+Every defect is stressed as a flat crack of its projected area. This was
+checked by elastic FE with an explicit crack front (K by displacement
+extrapolation, front advanced in proportion to K³ and remeshed): 55
+axisymmetric models of spheroidal pores with a ring crack and 20 shapes in
+3D (spheres, elongated pores, six lack-of-fusion shapes with re-entrant
+outline, near-surface pores, surface pits, valleys), each solved with the
+real cavity and as a flat crack of the same outline. Shapes are synthetic
+(no XCT volumes). Results, as K(FE)/K(model):
+
+* Real cavity against the flat crack of the same outline: 0.95 to 1.04
+  once the crack is deeper than a quarter of the cavity radius. Rounded
+  cavities are lower before that (sphere 0.35 at 0.01 R, 0.85 at 0.1 R);
+  they never exceed the disc by more than 2.3 %. The disc is kept.
+* Regular pores (sphere, elongated 2:1 to 5:1): 0.98 to 1.02 with the
+  aspect-ratio factor.
+* Irregular voids: 1.02 to 1.14 (1.21 to 1.28 in the bay of a C shape
+  while it fills). A convex-hull or bounding-ellipse area does not remove
+  this (K ∝ area^¼). Irregular voids therefore carry a factor 1.10 on K:
+  `'KFactor'` of `flpm.defectPopulation` and `flpm.defectSet`,
+  `'Irregular', true` in `flpm.poresFromXCT`. Which pores are irregular is
+  the user's call; no descriptor threshold has been validated.
+* Near-surface pores: 0.61 to 0.95 before the ligament breaks, 0.97 to
+  1.11 after. Surface pits: 0.93 to 1.07.
+* Valley formula K = 1.12 σ √(π depth), without shielding: 0.65 to 0.69
+  for a pit-shaped valley (length 3 × depth), 0.78 to 0.90 for a groove
+  8 × depth long. Not changed: a line profile gives no valley length.
+* Tilted flat crack (analytical): the projected area is conservative
+  (0.90 at 30°, 0.65 at 60°, energy-equivalent K).
+
+Not covered: plasticity, closure, non-planar cracks from tilted pores.
+
 ## Flaw interaction (continuous interaction factor, link-up on contact)
 
 Each defect is the equivalent penny crack of radius r = √area/√π in the

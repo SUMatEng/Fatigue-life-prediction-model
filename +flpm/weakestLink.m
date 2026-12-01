@@ -171,7 +171,9 @@ for i = 1:numel(pops)
     if ~poisson, mu = round(mu); end
     cv = 0;
     if isfield(p, 'countCoV') && ~isempty(p.countCoV), cv = p.countCoV; end
-    P{i} = struct('T', T, 'mu', mu, 'poisson', poisson, 'cv', cv);
+    kf = 1;
+    if isfield(p, 'kFactor') && ~isempty(p.kFactor), kf = p.kFactor; end
+    P{i} = struct('T', T, 'mu', mu, 'poisson', poisson, 'cv', cv, 'kf', kf);
 end
 
 % ---- arrest maps (one per threshold node) -------------------------------
@@ -277,7 +279,7 @@ for i = 1:numel(P)
     if isfield(P{i}, 'sw') && ~isempty(P{i}.sw)
         sw = P{i}.sw{k};
     else
-        sw = M.eval(T.size, T.depth);
+        sw = M.eval(T.size, T.depth) / P{i}.kf;   % K factor of irregular voids: K is linear in the stress
     end
     fi = ones(height(T), 1);
     if ~isempty(f), fi = f{i}(:) .* ones(height(T), 1); end

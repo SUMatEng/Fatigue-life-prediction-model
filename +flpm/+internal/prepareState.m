@@ -9,6 +9,8 @@ function S = prepareState(defects)
 %       aspect    aspect ratio of the defect in the plane normal to the
 %                 load, long/short (values below 1 are inverted)
 %       tilt      angle of the long axis to the free surface, degrees
+%       kfactor   factor on K of each defect (1.10 for irregular voids,
+%                 flpm.internal.constants; default 1)
 n = numel(defects.size);
 req = {'size', 'depth', 'position'};
 for k = 1:numel(req)
@@ -57,8 +59,16 @@ if isfield(defects, 'shielding') && ~isempty(defects.shielding)
         S.lam = defects.release(:) .* ones(n, 1) / 1000;
     end
 end
+S.kf = ones(n, 1);                 % factor on K (irregular voids), else 1
+if isfield(defects, 'kfactor') && ~isempty(defects.kfactor)
+    kf = defects.kfactor(:) .* ones(n, 1);
+    if any(~isfinite(kf)) || any(kf <= 0)
+        error('flpm:defects:kfactor', 'K factors must be positive and finite.');
+    end
+    S.kf = kf;
+end
 S.d0 = S.a0 ./ sqrt(pi * S.ar0);   % initial depth of a valley (its short semi-axis)
-S.ext = zeros(n, 1);               % crack extension Delta a
+S.ext = zeros(n, 1);               % crack extension Delta a: advance of the front, m
 S.id  = (1:n)';                    % original index
 S.dK  = zeros(n, 1);               % last nominal dK
 end

@@ -27,6 +27,8 @@ function out = fatigueLife(stressRange, defects, mat, opts)
 %   l the difference of the El Haddad lengths of dKth,lc and dKth,eff
 %   (Y = 0.65). A crack grows once F2*dK >= dKth,eff with
 %   F2 = 1 - (1 - U)(1 - exp(-Da/l)); below dKth it is arrested.
+%   Da is the advance of the crack front (the uniform growth of the
+%   semi-axes, flpm.internal.shape), not the increase of sqrt(area).
 %   Neighbouring cracks multiply K by a continuous interaction factor
 %   (Kachanov's method, flpm.internal.interactionFactor); cracks whose
 %   projections touch link up and are re-characterised after BS 7910
@@ -126,14 +128,15 @@ while true
     % Heun predictor-corrector
     T = S;
     T.a = S.a + rate * dN;
-    T.ext = S.ext + rate * dN;
+    T.ext = S.ext + frontAdvance(T) - frontAdvance(S);
     [YT, AT] = flpm.internal.stressIntensity(T, c.D);
     YT = YT .* gam;
     rateT = growthRates(T, YT, AT, s * field(T, c), c, mat);
     rate = 0.5 * (rate + rateT .* (rate > 0));
 
+    e0 = frontAdvance(S);
     S.a = S.a + rate * dN;
-    S.ext = S.ext + rate * dN;
+    S.ext = S.ext + frontAdvance(S) - e0;
     N = N + dN;
     Nc = N;
     if opts.RecordHistory
@@ -192,6 +195,15 @@ a0e = (1/pi) * (mat.dKth_eff / (k.Ysurface * mat.dSigma_e))^2;
 c.l = a0 - a0e;
 c.rpFactor = k.rpFactor;
 c.proximity = k.proximity;
+end
+
+function e = frontAdvance(S)
+% Advance of the crack front since the defect had its initial shape (m):
+% the uniform growth e of both semi-axes in flpm.internal.shape. The
+% closure build-up (R-curve) follows this physical extension, not the
+% increase of sqrt(area), which is sqrt(pi) times larger for a disc.
+b = flpm.internal.shape(S);
+e = b - S.a0 ./ sqrt(pi * S.ar0);
 end
 
 function f = field(S, c)

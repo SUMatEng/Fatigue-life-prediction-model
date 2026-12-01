@@ -18,6 +18,7 @@ function set = defectSet(sizeMm, depthMm, positionMm, varargin)
 %               flpm.defectPopulation): geometry factor F of the valley
 %               with K = F sigma sqrt(pi depth) (NaN for other defects)
 %               and release length, mm
+%     'KFactor' factor on K of each defect (irregular voids: 1.10)
 %   NaN entries (padding of variable-length rows) are removed.
 ip = inputParser;
 ip.addParameter('Population', []);
@@ -26,6 +27,7 @@ ip.addParameter('Aspect', []);
 ip.addParameter('Tilt', []);
 ip.addParameter('Shielding', []);
 ip.addParameter('Release', []);
+ip.addParameter('KFactor', []);
 ip.parse(varargin{:});
 n = numel(sizeMm);
 v = {sizeMm(:), depthMm(:) .* ones(n, 1), positionMm(:) .* ones(n, 1)};
@@ -55,6 +57,10 @@ if ~isempty(ip.Results.Shielding)
     q = Inf(n, 1);
     if ~isempty(ip.Results.Release), q = ip.Results.Release(:) .* ones(n, 1); end
     set.release = q(keep);
+end
+if ~isempty(ip.Results.KFactor)
+    q = ip.Results.KFactor(:) .* ones(n, 1);
+    set.kfactor = q(keep);
 end
 if ~isempty(ip.Results.Population)
     p = ip.Results.Population(:) .* ones(n, 1);

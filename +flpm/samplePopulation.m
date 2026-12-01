@@ -130,15 +130,20 @@ for j = 1:numel(pops)
     if isfield(p, 'tilt') && ~isempty(p.tilt)
         tlt = flpm.internal.sampleDescriptor(p.tilt, n, [-Inf Inf], rs);
     end
-    parts{j} = [sz, dep, pos, ax, repmat(j, n, 1), asp, tlt, shd, rel];
+    kf = 1;
+    if isfield(p, 'kFactor') && ~isempty(p.kFactor), kf = p.kFactor; end
+    parts{j} = [sz, dep, pos, ax, repmat(j, n, 1), asp, tlt, shd, rel, repmat(kf, n, 1)];
 end
 M = vertcat(parts{:});
-if isempty(M), M = zeros(0, 9); end
+if isempty(M), M = zeros(0, 10); end
 set = struct('size', M(:,1), 'depth', M(:,2), 'position', M(:,3), ...
     'axial', M(:,4), 'population', M(:,5));
 if any(M(:,6) ~= 1)
     set.aspect = M(:,6);
     set.tilt = M(:,7);
+end
+if any(M(:,10) ~= 1)
+    set.kfactor = M(:,10);         % irregular voids: factor on K
 end
 if any(~isnan(M(:,8)))
     set.shielding = M(:,8);        % NaN: not a roughness valley

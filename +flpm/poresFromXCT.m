@@ -62,6 +62,11 @@ function pop = poresFromXCT(pores, diameter, varargin)
 %                                                                 ['auto']
 %     'CountCoV'    'auto' or the coefficient of variation of the mean
 %                   count between bars (0 = Poisson only)         ['auto']
+%     'Irregular'   true: the pores are irregular lack-of-fusion voids
+%                   (re-entrant outline). Their K is multiplied by 1.10
+%                   (flpm.internal.constants, docs/MODEL.md "Flat-disk
+%                   check"). Give regular and irregular pores as two
+%                   tables and two calls if a scan holds both      [false]
 %     'Name'        label                                       ['pores']
 %
 %   pop is an flpm.defectPopulation('volumetric', ...), or {ring, core},
@@ -96,6 +101,7 @@ ip.addParameter('Zones', 'auto');
 ip.addParameter('RingDepth', []);
 ip.addParameter('Clustering', 'auto');
 ip.addParameter('CountCoV', 'auto');
+ip.addParameter('Irregular', false, @(x) isscalar(x) && (islogical(x) || isnumeric(x)));
 ip.addParameter('Name', 'pores');
 ip.parse(varargin{:});
 o = ip.Results;
@@ -192,6 +198,9 @@ name = o.Name;
 if ~isempty(zone), name = sprintf('%s (%s)', o.Name, zone); end
 args = [sizeArgs, {'Depth', depthDescriptor(D.depth(ex), bounds), 'DepthBounds', bounds, ...
     'CountPerArea', perArea, 'CountModel', 'poisson', 'CountCoV', cv, 'Name', name}];
+kc = flpm.internal.constants();
+kf = 1; if o.Irregular, kf = kc.Kirregular; end
+args = [args, {'KFactor', kf}];
 if ~isempty(clu), args = [args, {'Clustering', clu}]; end
 if ~isempty(D.asp), args = [args, {'Aspect', descriptor(max(D.asp(ex), 1))}]; end
 if ~isempty(D.tlt), args = [args, {'Tilt', descriptor(D.tlt(ex))}]; end
@@ -204,6 +213,7 @@ B = flpm.body('roundBar', 'Diameter', D.diameter, 'GaugeLength', D.Ls);
 extra = {};
 if ~isempty(D.asp), extra = [extra, {'Aspect', max(D.asp(ex), 1)}]; end
 if ~isempty(D.tlt), extra = [extra, {'Tilt', D.tlt(ex)}]; end
+if kf ~= 1, extra = [extra, {'KFactor', kf}]; end
 pop.measured = B.fromCartesian(D.x(ex), D.y(ex), D.z(ex) - D.z0, D.a(ex), extra{:});
 end
 
