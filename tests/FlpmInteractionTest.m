@@ -137,11 +137,14 @@ classdef FlpmInteractionTest < matlab.unittest.TestCase
     methods (Test, TestTags = {'Solver'})
         function pairPassesTwoChecks(tc)
             % Two equal coplanar pores. Far apart they are single pores. As
-            % the gap closes the strength falls to that of the two pores
-            % merged from the start (the hull, judged against the
-            % short-crack threshold) and stays there: a thin ligament is
-            % no protection, and no gap makes the pair much weaker than
-            % the merged defect.
+            % the gap closes the strength falls towards that of the two
+            % pores merged from the start (the hull, judged against the
+            % short-crack threshold), never below it, and reaches it for a
+            % very thin ligament. For a slow R-curve (measured build-up
+            % length) the merged hull can be weaker than the stress needed
+            % to start a crack at one pore of the pair, so at small but
+            % finite gaps the start check governs and the strength lies
+            % between the two.
             mat = flpm.material('Ti64-AN');
             a = 0.06;  r = a / sqrt(pi);
             one = flpm.fatigueStrength(flpm.defectSet(a, 1, 0), mat).stress;
@@ -151,7 +154,9 @@ classdef FlpmInteractionTest < matlab.unittest.TestCase
             tc.verifyEqual(s(1), one, 'RelTol', 0.02);
             tc.verifyTrue(all(diff(s(1:3)) < 0));
             tc.verifyLessThan(touching, 0.9 * one);
-            tc.verifyEqual(s(4:5), touching * [1 1], 'RelTol', 0.03);
+            tc.verifyTrue(all(diff(s) <= 0.01 * one));
+            tc.verifyGreaterThanOrEqual(s(4:5), 0.97 * touching * [1 1]);
+            tc.verifyEqual(s(5), touching, 'RelTol', 0.03);
         end
 
         function subSurfacePorePassesTwoChecks(tc)
