@@ -155,7 +155,11 @@ def test_subsurface_pore_passes_two_checks(an):
     assert abs(s[0] / deep - 1) < 0.02
     assert np.all(np.diff(s[:3]) < 0)
     assert opn < 0.9 * deep
-    np.testing.assert_allclose(s[3:], opn, rtol=0.03)
+    # a crack through a thin ligament has Y = 0.72 (Ybreak): 0.65/0.72 of the open pore
+    k = I.constants()
+    np.testing.assert_allclose(s[3:], opn * k['Ysurface'] / k['Ybreak'], rtol=0.03)
+    assert np.all(s[3:] < opn)
+    np.testing.assert_allclose(np.r_[s, deep, opn], [455.72, 438.01, 414.54, 319.17, 320.90, 455.77, 356.03], rtol=2e-4)
 
 
 @pytest.mark.slow

@@ -19,12 +19,15 @@ l is the largest single uncertainty of the model, so it is an explicit
 parameter that can be bracketed:
 
     lRcurve = 0.45          a length in mm
-    lRcurve = 'measured'    fitted to measured cyclic R-curves (default):
+    lRcurve = 'measured'    fitted to measured cyclic R-curves of long through-cracks
+                            (an upper bracket, set by hand):
                               AlSi10Mg 0.15 mm  Roveda et al., Int. J. Fatigue 175 (2023) 107808
                               Ti-6Al-4V 0.45 mm Patriarca et al., Adv. Eng. Mater. 26 (2024) 2400447
                                                 (the two published points allow 0.26-1.2 mm)
     lRcurve = 'el_haddad'   difference of the El Haddad lengths of dKth,lc and dKth,eff
-                            (Y = 0.65); None means the same (MATLAB's [])
+                            (Y = 0.65); None means the same (MATLAB's []). This is
+                            the default: 12 / 15 / 76.5 um for Ti64-AB / AlSi10Mg-AB /
+                            Ti64-AN
 
 `rcurve_lengths(mat)` lists the bracket, `with_rcurve(mat, l)` returns a copy.
 See docs/MODEL.md, "R-curve length", for the fits and the caveat on long
@@ -43,7 +46,7 @@ MEASURED_RCURVE = {
 
 def _base(name, C1, p, m, alpha, dKlc, dKeff, dSe, KIC, s0):
     return dict(name=name, C1=C1, p=p, m=m, alpha=alpha, dKth_lc=dKlc, dKth_eff=dKeff,
-                dSigma_e=dSe, KIC=KIC, sigma0=s0, dKth_cov=0.0, lRcurve=MEASURED_RCURVE[name]['value'],
+                dSigma_e=dSe, KIC=KIC, sigma0=s0, dKth_cov=0.0, lRcurve=None,
                 sealed=None)
 
 

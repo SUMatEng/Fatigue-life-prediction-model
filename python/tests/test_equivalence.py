@@ -1,15 +1,16 @@
-"""Equivalence with the MATLAB code: strengths and lives from +flpm (commit b5a6bc1)
+"""Equivalence with the MATLAB code: strengths and lives from +flpm (commit f81728a)
 run unchanged in GNU Octave 8.4, for synthetic defect sets covering every branch of
 the model (materials, surface and near-surface pores, pairs, stacked pores, aspect and
-tilt, K factor, valleys with shielding release, a round bar, El Haddad length, R = -1).
-The reference numbers are in tests/reference/octave_b5a6bc1.json."""
+tilt, K factor and its decay, ligament break-through, valleys with shielding release,
+a round bar, El Haddad and measured lengths, R = -1).
+The reference numbers are in tests/reference/octave_f81728a.json."""
 import json
 import os
 import numpy as np
 import pytest
 import flpm
 
-REF = json.load(open(os.path.join(os.path.dirname(__file__), 'reference', 'octave_b5a6bc1.json')))
+REF = json.load(open(os.path.join(os.path.dirname(__file__), 'reference', 'octave_f81728a.json')))
 RTOL = 1e-7
 # two equal coplanar pores: both reach Kc together, the killer is decided by round-off
 TIES = {'AN_pair_gap05': (1, 2)}
@@ -34,6 +35,11 @@ def _cases():
     C['AN_roundbar'] = ('Ti64-AN', flpm.defect_set([0.08, 0.05, 0.06], [0.12, 0.6, 1.2], [0, 2, 5], Axial=[1, 2.5, 4]),
                         dict(Body=flpm.body('roundBar', Diameter=3, GaugeLength=5)))
     C['AN_elhaddad'] = (('Ti64-AN', 'el_haddad'), flpm.defect_set(0.06, 1, 0), {})
+    C['AN_measured'] = (('Ti64-AN', 0.45), flpm.defect_set(0.06, 1, 0), {})
+    C['AN_kf125'] = ('Ti64-AN', flpm.defect_set(0.06, 0.5, 0, KFactor=1.25), {})
+    C['AN_breakthrough'] = ('Ti64-AN', flpm.defect_set(a, 1.1 * r, 0), {})
+    C['AN_breakthrough_irregular'] = ('Ti64-AN', flpm.defect_set(a, 1.1 * r, 0, KFactor=1.2), {})
+    C['AB_pair_one_subsurface'] = ('Ti64-AB', flpm.defect_set([a, a], [1.2 * r, 0.5 * r], [0, 2.2 * r]), {})
     C['AN_R-1'] = ('Ti64-AN', flpm.defect_set(0.06, 1, 0), dict(LoadRatio=-1))
     return C
 

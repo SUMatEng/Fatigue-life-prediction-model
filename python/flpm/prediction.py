@@ -39,7 +39,8 @@ def set_cache(folder):
     $FLPM_CACHE). A run that is cut off (e.g. the cloud container stops)
     resumes where it stopped when called again with the same inputs, and a
     repeated arrest map costs nothing. Files are keyed by a hash of the
-    inputs, so changed inputs never reuse old results."""
+    inputs and of the package source, so neither changed inputs nor changed
+    code reuse old results."""
     _CACHE['dir'] = folder
     if folder:
         os.makedirs(folder, exist_ok=True)
@@ -52,9 +53,28 @@ def _cache_dir():
     return d
 
 
+_CODE = {}
+
+
+def _code_version():
+    """Hash of the package source: a change of the model never reuses results
+    cached by an earlier version of the code."""
+    if 'v' not in _CODE:
+        h = hashlib.sha1()
+        root = os.path.dirname(os.path.abspath(__file__))
+        for base, _, files in sorted(os.walk(root)):
+            for f in sorted(files):
+                if f.endswith('.py'):
+                    with open(os.path.join(base, f), 'rb') as fh:
+                        h.update(f.encode())
+                        h.update(fh.read())
+        _CODE['v'] = h.hexdigest()
+    return _CODE['v']
+
+
 def _key(fun, item):
     try:
-        b = pickle.dumps((fun.__module__, fun.__qualname__, item), protocol=4)
+        b = pickle.dumps((_code_version(), fun.__module__, fun.__qualname__, item), protocol=4)
     except Exception:  # noqa: BLE001  (unpicklable input: no caching)
         return None
     return hashlib.sha1(b).hexdigest()

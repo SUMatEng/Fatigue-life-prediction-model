@@ -7,11 +7,12 @@ from flpm import pores
 
 def test_rcurve_length_choices():
     m = flpm.material('Ti64-AN')
-    assert m['lRcurve'] == 0.45
+    assert m['lRcurve'] is None                         # default: El Haddad
+    assert flpm.material('Ti64-AN', lRcurve='measured')['lRcurve'] == 0.45
     assert flpm.material('Ti64-AN', lRcurve='el_haddad')['lRcurve'] is None
     assert flpm.material('Ti64-AN', lRcurve=None)['lRcurve'] is None
     assert flpm.material('AlSi10Mg-AB', lRcurve='measured')['lRcurve'] == 0.15
-    assert flpm.with_rcurve(m, 0.03)['lRcurve'] == 0.03 and m['lRcurve'] == 0.45
+    assert flpm.with_rcurve(m, 0.03)['lRcurve'] == 0.03 and m['lRcurve'] is None
     L = flpm.rcurve_lengths(m, kt_fit=0.03)
     assert abs(L['el_haddad'] - 0.0765) < 1e-3          # 76.5 um (docs/MODEL.md)
     assert L['measured_low'] < L['measured'] < L['measured_high'] and L['kt_fit'] == 0.03

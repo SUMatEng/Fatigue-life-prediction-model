@@ -15,8 +15,8 @@ _REALMIN = np.finfo(float).tiny
 # ----------------------------------------------------------------------------
 def constants():
     """constants.m"""
-    return dict(Yinternal=0.5, Ysurface=0.65, proximity=0.8,
-                rpFactor=1.0 / (6.0 * np.pi), Kirregular=1.25)
+    return dict(Yinternal=0.5, Ysurface=0.65, Ybreak=0.72, proximity=0.8,
+                rpFactor=1.0 / (6.0 * np.pi), Kirregular=1.25, KirregularDecay=0.3)
 
 
 def irregular_factor(solidity=None):
@@ -152,6 +152,9 @@ def stress_intensity(S, D=np.inf):
         inside = b[surf] * c[surf] * (np.arccos(-t) + t * np.sqrt(np.maximum(1 - t ** 2, 0)))
         A[surf] = np.sqrt(inside)
         Y[surf] = k['Ysurface']
+        if 'sub0' in S:
+            # started below the surface and broke through its ligament
+            Y[surf & S['sub0']] = k['Ybreak']
     sn = surf
     A[sn] = np.minimum(A[sn], np.sqrt(10) * (z[sn] + h[sn]))
     cls = np.zeros(A.shape, dtype=int)
@@ -164,7 +167,14 @@ def stress_intensity(S, D=np.inf):
             F = 1.1215 - (1.1215 - S['F0'][rg]) * np.exp(-ext / lam)
             Y[rg] = Y[rg] * F / (k['Ysurface'] * 10 ** 0.25)
     if 'kf' in S:
-        Y = Y * S['kf']
+        # irregular voids: factor at the void, decaying linearly to 1 as the
+        # crack grows out of it
+        kf = S['kf']
+        if 'a0' in S:
+            e = np.maximum(S['a'] / S['a0'] - 1, 0)
+            L = np.maximum(k['KirregularDecay'], 2 * (S['kf'] - 1.05))
+            kf = 1 + (S['kf'] - 1) * np.maximum(1 - e / L, 0)
+        Y = Y * kf
     fw = np.ones(A.shape)
     if np.isfinite(D):
         x = np.minimum(np.maximum((z[sn] + h[sn]) / D, 1e-9), 0.9)
@@ -543,6 +553,8 @@ def coalesce(S):
             S['ext'][rep] = np.max(S['ext'][m])
             if 'kf' in S:
                 S['kf'][rep] = np.max(S['kf'][m])
+            if 'sub0' in S:
+                S['sub0'][rep] = np.any(S['sub0'][m])
             S['dK'][rep] = np.max(S['dK'][m])
             keep[m[m != rep]] = False
         S = {k: (v[keep] if isinstance(v, np.ndarray) and v.shape == keep.shape else v) for k, v in S.items()}

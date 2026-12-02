@@ -95,6 +95,7 @@ def prepare_state(defects):
         if np.any(~np.isfinite(kf)) or np.any(kf <= 0):
             raise ValueError('flpm:defects:kfactor: K factors must be positive and finite.')
         S['kf'] = kf
+    S['sub0'] = S['z'] > I.shape(S)[2]      # starts below the surface (ligament intact)
     S['d0'] = S['a0'] / np.sqrt(np.pi * S['ar0'])
     S['env'] = np.zeros(n)
     S['ext'] = np.zeros(n)

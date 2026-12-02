@@ -1,98 +1,98 @@
 {
- "source": "MATLAB +flpm at b5a6bc1 (d0c89f1 plus no shielding across crossed axes and the solidity K factor) run in GNU Octave 8.4 (synthetic defects only)",
+ "source": "MATLAB +flpm at f81728a (b5a6bc1 plus El Haddad default length, irregular factor decaying with growth, Y = 0.72 after ligament break-through) run in GNU Octave 8.4 (synthetic defects only)",
  "strength": {
   "Ti64-AB_internal": {
-   "stress": 288.919577028,
+   "stress": 322.243504942,
    "status": "Kc",
    "killer": 1,
    "onset": 287.236550366
   },
   "Ti64-AB_surface": {
-   "stress": 227.903243636,
+   "stress": 257.330068038,
    "status": "Kc",
    "killer": 1,
    "onset": 226.224235637
   },
   "Ti64-AB_nearsurf": {
-   "stress": 269.173868046,
+   "stress": 292.150847049,
    "status": "Kc",
    "killer": 1,
    "onset": 268.283084367
   },
   "Ti64-AN_internal": {
-   "stress": 442.509785185,
+   "stress": 490.223591062,
    "status": "Kc",
    "killer": 1,
    "onset": 430.854825549
   },
   "Ti64-AN_surface": {
-   "stress": 350.669657449,
+   "stress": 394.014574472,
    "status": "Kc",
    "killer": 1,
    "onset": 339.336353456
   },
   "Ti64-AN_nearsurf": {
-   "stress": 408.86970846,
+   "stress": 439.090854731,
    "status": "Kc",
    "killer": 1,
    "onset": 402.424626551
   },
   "AlSi10Mg-AB_internal": {
-   "stress": 164.844669782,
+   "stress": 169.49948519,
    "status": "Kc",
    "killer": 1,
    "onset": 164.363137154
   },
   "AlSi10Mg-AB_surface": {
-   "stress": 129.905634374,
+   "stress": 134.153230048,
    "status": "Kc",
    "killer": 1,
    "onset": 129.450534837
   },
   "AlSi10Mg-AB_nearsurf": {
-   "stress": 153.787397777,
+   "stress": 156.665851703,
    "status": "Kc",
    "killer": 1,
    "onset": 153.517542721
   },
   "AN_pair_gap05": {
-   "stress": 378.0549424,
+   "stress": 405.962612656,
    "status": "Kc",
-   "killer": 1,
+   "killer": 2,
    "onset": 370.174279038
   },
   "AN_stacked": {
-   "stress": 393.313002443,
+   "stress": 403.107418031,
    "status": "Kc",
    "killer": 1,
    "onset": 393.313002443
   },
   "AN_aspect_tilt": {
-   "stress": 377.289739549,
+   "stress": 424.299827738,
    "status": "Kc",
    "killer": 3,
    "onset": 364.132604428
   },
   "AN_kfactor": {
-   "stress": 369.716201411,
+   "stress": 455.040024926,
    "status": "Kc",
    "killer": 1,
    "onset": 357.530824672
   },
   "AN_valley_release": {
-   "stress": 309.009338957,
+   "stress": 338.675411555,
    "status": "Kc",
    "killer": 1,
    "onset": 301.070944902
   },
   "AN_valley_pore": {
-   "stress": 269.604007205,
+   "stress": 300.979243238,
    "status": "Kc",
    "killer": 1,
    "onset": 259.51729966
   },
   "AN_roundbar": {
-   "stress": 351.95852801,
+   "stress": 399.266020737,
    "status": "Kc",
    "killer": 1,
    "onset": 337.111152074
@@ -104,17 +104,48 @@
    "onset": 393.313002443
   },
   "AN_R-1": {
-   "stress": 408.40792529,
+   "stress": 458.148192689,
    "status": "Kc",
    "killer": 1,
    "onset": 393.313002443
+  },
+  "AN_measured": {
+   "stress": 406.717908483,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 393.313002443
+  },
+  "AN_kf125": {
+   "stress": 451.938514852,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 314.627125711
+  },
+  "AN_breakthrough": {
+   "stress": 319.172559926,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 308.274572123
+  },
+  "AN_breakthrough_irregular": {
+   "stress": 318.961825355,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 256.895476769
+  },
+  "AB_pair_one_subsurface": {
+   "stress": 212.316271218,
+   "status": "Kc",
+   "killer": 2,
+   "onset": 192.093887372
   }
  },
  "lives_Ti64AB_multi": {
-  "300": 102583.0726,
-  "400": 40898.39417,
-  "450": 28154.63714,
-  "600": 11225.67648
+  "300": 123418.621656,
+  "340": 80547.3853324,
+  "400": 47675.424956,
+  "450": 32799.325931,
+  "600": 13160.6613096
  },
- "strength_Ti64AB_multi": 244.98826673
+ "strength_Ti64AB_multi": 270.876324333
 }

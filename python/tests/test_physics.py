@@ -257,11 +257,46 @@ def test_extension_of_an_ellipse(ti64ab):
 
 
 def test_k_factor_scales_the_strength(ti64ab):
-    s1 = flpm.fatigue_strength(flpm.defect_set(0.08, 2, 0), ti64ab)
-    s2 = flpm.fatigue_strength(flpm.defect_set(0.08, 2, 0, KFactor=1.10), ti64ab)
-    close(s2['stress'], s1['stress'] / 1.10, rtol=2e-3)
+    # a factor f on K divides the onset stress by f; the limit lies between
+    # 1/f and 1 because the factor decays while the threshold builds up
+    d0 = flpm.defect_set(0.08, 2, 0)
+    d1 = flpm.defect_set(0.08, 2, 0, KFactor=1.10)
+    s1 = flpm.fatigue_strength(d0, ti64ab)
+    s2 = flpm.fatigue_strength(d1, ti64ab)
+    assert s1['stress'] / 1.10 * (1 - 2e-3) <= s2['stress'] < s1['stress']
+    Y0 = I.stress_intensity(flpm.prepare_state(d0))[0]
+    np.testing.assert_allclose(I.stress_intensity(flpm.prepare_state(d1))[0], 1.10 * Y0, rtol=1e-12)
     with pytest.raises(ValueError, match='flpm:defects:kfactor'):
         flpm.fatigue_life(100, dict(size=0.08, depth=2, position=0, kfactor=-1), ti64ab)
+
+
+def test_irregular_factor_decays_with_growth():
+    # f(e) = 1 + (f - 1)(1 - e/L), L = max(0.3, 2 (f - 1.05)), e = relative
+    # growth of sqrt(area); 1 beyond L
+    f0 = np.array([1.10, 1.25, 1.38])
+    L = np.array([0.3, 0.4, 0.66])
+    S = flpm.prepare_state(flpm.defect_set(0.08 * np.ones(3), 2, [0, 5, 10], KFactor=f0))
+    Y0 = I.stress_intensity(S)[0] / f0
+    for e in (0, 0.15, 0.3, 0.5, 0.7):
+        T = dict(S, a=S['a0'] * (1 + e))
+        ref = 1 + (f0 - 1) * np.maximum(1 - e / L, 0)
+        np.testing.assert_allclose(I.stress_intensity(T)[0] / Y0, ref, rtol=1e-12)
+
+
+def test_break_through_raises_y():
+    # a sub-surface pore that has grown through its ligament has Y = 0.72; a
+    # defect open to the surface from the start 0.65
+    k = I.constants()
+    assert k['Ybreak'] == 0.72
+    r = 0.05 / np.sqrt(np.pi)
+    S = flpm.prepare_state(flpm.defect_set([0.05, 0.05], [1.3 * r, 0.5 * r], [0, 5]))
+    np.testing.assert_array_equal(S['sub0'], [True, False])
+    Y, _, cls, _ = I.stress_intensity(S)
+    np.testing.assert_array_equal(cls, [0, 2])
+    np.testing.assert_allclose(Y, [k['Yinternal'], k['Ysurface']], rtol=1e-12)
+    Y, _, cls, _ = I.stress_intensity(dict(S, a=1.5 * S['a']))
+    np.testing.assert_array_equal(cls, [2, 2])
+    np.testing.assert_allclose(Y, [k['Ybreak'], k['Ysurface']], rtol=1e-12)
 
 
 # ---- FlpmRCurveTest ---------------------------------------------------------------
@@ -274,7 +309,8 @@ def test_strength_is_smooth_in_defect_size():
     assert np.max(np.abs(np.diff(slope))) < 0.08
     on = mat['dKth_eff'] / (0.5 * np.sqrt(np.pi * a * 1e-3))
     assert np.all(s > on)
-    l = mat['lRcurve'] * 1e-3
+    assert mat['lRcurve'] is None      # default: difference of the El Haddad lengths
+    l = ((mat['dKth_lc'] / (0.65 * mat['dSigma_e'])) ** 2 - (mat['dKth_eff'] / (0.65 * mat['dSigma_e'])) ** 2) / np.pi
     e = np.concatenate([[0], np.logspace(-10, -2, 4000)])
     Kth = mat['dKth_eff'] + (mat['dKth_lc'] - mat['dKth_eff']) * (1 - np.exp(-np.sqrt(e / l)))
     ref = np.array([np.max(Kth / (0.5 * np.sqrt(np.pi * (aj * 1e-3 + np.sqrt(np.pi) * e)))) for aj in a])
@@ -284,11 +320,12 @@ def test_strength_is_smooth_in_defect_size():
 def test_measured_length_is_used():
     d = flpm.defect_set(0.1, 3, 0)
     mat = flpm.material('Ti64-AN')
-    sMeas = flpm.fatigue_strength(d, mat)['stress']
-    sEH = flpm.fatigue_strength(d, flpm.material('Ti64-AN', lRcurve=None))['stress']
-    sLong = flpm.fatigue_strength(d, flpm.material('Ti64-AN', lRcurve=2 * mat['lRcurve']))['stress']
+    assert mat['lRcurve'] is None and flpm.material('AlSi10Mg-AB')['lRcurve'] is None
+    sEH = flpm.fatigue_strength(d, mat)['stress']
+    sMeas = flpm.fatigue_strength(d, flpm.material('Ti64-AN', lRcurve='measured'))['stress']
+    sLong = flpm.fatigue_strength(d, flpm.material('Ti64-AN', lRcurve=0.90))['stress']
     assert sEH > sMeas > sLong
-    assert mat['lRcurve'] == 0.45 and flpm.material('AlSi10Mg-AB')['lRcurve'] == 0.15
+    assert flpm.material('Ti64-AN', lRcurve='measured')['lRcurve'] == 0.45
 
 
 def test_k_factor_in_populations(ti64ab):

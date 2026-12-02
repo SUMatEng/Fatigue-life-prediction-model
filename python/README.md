@@ -6,7 +6,7 @@ instead of a desktop MATLAB session. Same model, same defaults, same names in
 snake_case. MATLAB remains the reference; it is needed only for figures.
 
 Ported from the consolidated branch at commit `2793a15` (model state `d0c89f1`);
-model changes up to `b5a6bc1` mirrored (see below).
+model changes up to `f81728a` mirrored (see below).
 
 ## Layout (grouped by the two papers)
 
@@ -47,7 +47,7 @@ python3 -m pytest -q                   # all, incl. strength searches and the MA
 
 ```python
 import flpm
-mat = flpm.material('Ti64-AN')                       # measured build-up length, 0.45 mm
+mat = flpm.material('Ti64-AN')                       # El Haddad build-up length (default), 76.5 um
 P = flpm.fatigue_limit(mat, Diameter=7, GaugeLength=10, Pores=pore_table,
                        Surface=['profile_1.txt', 'profile_2.txt'], NumBars=200, workers=8)
 P['amplitude'], P['B1']['amplitude']                 # median and 1 % quantile, MPa amplitude
@@ -125,6 +125,18 @@ is identical: 140.26 MPa amplitude.
   to 3e-13 (121 floored); the 18 stored strength cases agree to 1e-7 (only
   `AN_stacked` moved, 413.3 -> 393.3 MPa, because its offset projection is not
   wholly inside the other).
+- `f81728a` (approved by Thorsten, 2 Dec 2026): (1) the default build-up length
+  is El Haddad (`lRcurve=None`; 12 / 15 / 76.5 um for Ti64-AB / AlSi10Mg-AB /
+  Ti64-AN), `'measured'` (0.45 / 0.15 mm) stays as a hand-set upper bracket;
+  (2) the irregular factor decays linearly to 1 with growth of sqrt(area),
+  over `max(KirregularDecay = 0.3, 2 (f - 1.05))` (`stress_intensity`; the
+  weakest-link method still divides the arrest map by the undecayed factor,
+  which is conservative); (3) `Ybreak = 0.72` for a crack that started below
+  the surface and broke through its ligament (`S['sub0']`), 0.65 for defects
+  open from the start. Checked against Octave running `f81728a`: 23 strength
+  cases and 4 lives agree to 1e-7 / 1e-9 (`tests/reference/octave_f81728a.json`).
+  Numbers quoted further up in this file for the default material predate
+  this change where they say 0.45 mm.
 
 ## Changes against MATLAB (refactor, separate commit)
 
@@ -145,7 +157,7 @@ follows regroups the code and changes results only where stated:
   simulated bars.
 - **R-curve length** accepts `'measured'` / `'el_haddad'` besides a length;
   `rcurve_lengths()` lists the bracket (El Haddad, measured and the range its
-  source allows, plus any named extra length). Defaults are unchanged.
+  source allows, plus any named extra length). The default is El Haddad, as in MATLAB.
 - **Severity descriptor** `flpm.severity()` (single-pore strength over the
   defect-free strength, blended with p = 4) for Paper 2.
 - Equivalence with MATLAB is re-checked after the refactor on 19 stored
