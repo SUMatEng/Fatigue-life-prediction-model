@@ -10,7 +10,9 @@ function S = prepareState(defects)
 %                 load, long/short (values below 1 are inverted)
 %       tilt      angle of the long axis to the free surface, degrees
 %       kfactor   factor on K of each defect (irregular voids:
-%                 flpm.internal.irregularFactor; default 1)
+%                 flpm.internal.irregularFactor; default 1). It is the
+%                 value at the void; it decays to 1 with crack growth
+%                 (flpm.internal.stressIntensity)
 n = numel(defects.size);
 req = {'size', 'depth', 'position'};
 for k = 1:numel(req)
@@ -67,6 +69,8 @@ if isfield(defects, 'kfactor') && ~isempty(defects.kfactor)
     end
     S.kf = kf;
 end
+[~, ~, h0] = flpm.internal.shape(S);
+S.sub0 = S.z > h0;                 % starts below the surface (ligament intact)
 S.d0 = S.a0 ./ sqrt(pi * S.ar0);   % initial depth of a valley (its short semi-axis)
 S.env = zeros(n, 1);               % linked crack: envelope factor on Y, else 0
 S.ext = zeros(n, 1);               % crack extension Delta a: advance of the front, m

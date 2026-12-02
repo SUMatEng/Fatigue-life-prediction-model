@@ -20,7 +20,9 @@ classdef FlpmRCurveTest < matlab.unittest.TestCase
             tc.verifyGreaterThan(s, on);
 
             % closed form: largest stress at which the crack still arrests
-            l = mat.lRcurve * 1e-3;                               % m
+            % default build-up length: difference of the El Haddad lengths
+            l = ((mat.dKth_lc / (0.65 * mat.dSigma_e))^2 ...
+                - (mat.dKth_eff / (0.65 * mat.dSigma_e))^2) / pi;   % m
             e = [0, logspace(-10, -2, 4000)];                    % front advance, m
             Kth = mat.dKth_eff + (mat.dKth_lc - mat.dKth_eff) * (1 - exp(-sqrt(e / l)));
             ref = zeros(size(a));
@@ -32,17 +34,17 @@ classdef FlpmRCurveTest < matlab.unittest.TestCase
         end
 
         function measuredLengthIsUsed(tc)
-            % lRcurve sets the build-up length; [] falls back to the
-            % difference of the El Haddad lengths (shorter, so stronger)
+            % the default ([]) is the difference of the El Haddad lengths;
+            % a given lRcurve replaces it (longer build-up, so weaker)
             d = flpm.defectSet(0.1, 3, 0);
             mat = flpm.material('Ti64-AN');
-            sMeas = flpm.fatigueStrength(d, mat).stress;
-            sEH = flpm.fatigueStrength(d, flpm.material('Ti64-AN', 'lRcurve', [])).stress;
-            sLong = flpm.fatigueStrength(d, flpm.material('Ti64-AN', 'lRcurve', 2 * mat.lRcurve)).stress;
+            tc.verifyEmpty(mat.lRcurve);
+            tc.verifyEmpty(flpm.material('AlSi10Mg-AB').lRcurve);
+            sEH = flpm.fatigueStrength(d, mat).stress;
+            sMeas = flpm.fatigueStrength(d, flpm.material('Ti64-AN', 'lRcurve', 0.45)).stress;
+            sLong = flpm.fatigueStrength(d, flpm.material('Ti64-AN', 'lRcurve', 0.90)).stress;
             tc.verifyGreaterThan(sEH, sMeas);
             tc.verifyGreaterThan(sMeas, sLong);
-            tc.verifyEqual(mat.lRcurve, 0.45);
-            tc.verifyEqual(flpm.material('AlSi10Mg-AB').lRcurve, 0.15);
         end
     end
 end

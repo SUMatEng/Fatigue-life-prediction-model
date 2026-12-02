@@ -15,10 +15,10 @@ classdef FlpmScatterTest < matlab.unittest.TestCase
 
     methods (Test)
         function thresholdScatter(tc)
-            % With the measured R-curve length a 60 um pore in Ti64-AB sits
-            % near the onset curve (dKth,eff), so scatter in dKth,lc barely
-            % moves it (std ~1.4 MPa). The El Haddad length (lRcurve = [])
-            % scales with dKth,lc and gives the spread this test checks.
+            % The default El Haddad length (lRcurve = []) scales with
+            % dKth,lc and gives the spread this test checks. With a fixed
+            % long-crack length (0.45 mm) a 60 um pore in Ti64-AB sits near
+            % the onset curve and the scatter barely moves it (~1.4 MPa).
             b = tc.mat; b.lRcurve = [];
             m = b; m.dKth_cov = 0.1;
             [mats, w] = flpm.internal.thresholdNodes(m);
