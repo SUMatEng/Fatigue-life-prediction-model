@@ -126,10 +126,27 @@ real cavity and as a flat crack of the same outline. Shapes are synthetic
   aspect-ratio factor.
 * Irregular voids: 1.02 to 1.14 (1.21 to 1.28 in the bay of a C shape
   while it fills). A convex-hull or bounding-ellipse area does not remove
-  this (K ∝ area^¼). Irregular voids therefore carry a factor 1.10 on K:
+  this (K ∝ area^¼). Irregular voids therefore carry a factor on K.
+  Since 2 Dec 2026 the factor follows the solidity S of the projected
+  outline (projected area over the area of its convex hull, in the plane
+  normal to the load), fitted to FE of 47 synthetic voids at a crack
+  advance of 0.3 r_eq (residual sd 0.04; medians 1.03 for S > 0.98, 1.07
+  for 0.95 to 0.98, 1.15 for 0.90 to 0.95, 1.23 below 0.85; tested
+  S = 0.79 to 0.99):
+
+  ```
+  f = 1.05 + (1 − S)          (flpm.internal.irregularFactor)
+  f = 1.25                    when S is not known
+  ```
+
+  The constant 1.10 used until then was right near S = 0.95 and up to
+  15 % low below S = 0.85. The XCT tables hold no solidity; sphericity and
+  compactness are poor proxies (Spearman 0.4 to 0.5), so 1.25 applies
+  until projected and convex-hull areas are exported. Inputs:
   `'KFactor'` of `flpm.defectPopulation` and `flpm.defectSet`,
-  `'Irregular', true` in `flpm.poresFromXCT`. Which pores are irregular is
-  the user's call; no descriptor threshold has been validated.
+  `'Irregular', true` with optional `'Solidity', S` in
+  `flpm.poresFromXCT`. Which pores are irregular is the user's call; no
+  descriptor threshold has been validated.
 * Near-surface pores: 0.61 to 0.95 before the ligament breaks, 0.97 to
   1.11 after. Surface pits: 0.93 to 1.07.
 * Valley formula K = 1.12 σ √(π depth), without shielding: 0.65 to 0.69
@@ -190,6 +207,20 @@ radius and the true gap:
 Range of the fit: gap from 0.05 ρ, aspect ratio to 4, size ratio to 0.25,
 offset to 2.5 ρ. The largest errors (to −38 %) are small pores mostly
 hidden under a larger one on a plane about 0.3 r away.
+
+6. **No shielding across crossed axes** (2 Dec 2026). A factor γ < 1 is
+   kept only when the long axes are parallel (within 20°, or either
+   outline within 1.1:1 of a circle) and the smaller projection lies
+   wholly inside the larger; otherwise γ is set to 1. FE of 2:1 cracks
+   over 2:1 cracks turned by 90° (H = 0.2 to 1.0 r, lateral shift 0 or
+   half the long semi-axis) gave 0.86 to 1.14, where steps 1 to 5 gave
+   0.75 to 0.81 and, for the shifted pair, 0.007 to 0.32: up to 35 %
+   unconservative on the governing crack. The rule also removes shielding
+   from parallel pairs that overlap only in part, which FE does show
+   (0.87 for a disc 72 % under a 1.5:1 ellipse; 0.93 to 0.99 for equal
+   cracks shifted by half their size), so it is conservative there by up
+   to 15 %. It does not raise γ above 1: the shifted crossed pair at
+   H = 0.2 r is still 14 % low (FE 1.14).
 
 **2. Several neighbours** (`flpm.internal.interactionFactor`). Each
 neighbour raises K on the part of the front that faces it, so the pair

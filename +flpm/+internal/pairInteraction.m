@@ -30,10 +30,16 @@ function [g1, g2, gap, rho1, rho2] = pairInteraction(E1, E2, H)
 %     5. Kachanov's method underestimates K at small gaps; (g - 1) is
 %        multiplied by 1 + 0.66 exp(-(e/min(rho))/0.06), e = hypot(gap, H),
 %        for gap > 0.
+%     6. Shielding (g < 1) is credited only when the long axes are
+%        parallel (within 20 deg, or either outline within 1.1:1 of a
+%        circle) and the smaller projection lies wholly inside the larger.
+%        Otherwise g is floored at 1. FE of crossed 2:1 pairs (2 Dec 2026)
+%        showed no shielding (0.86 to 1.14) where step 4 gave 0.75 to 0.81,
+%        and 0.007 to 0.32 for a laterally offset crossed pair.
 %   Against FE (445 cracks in pairs, aspect ratio up to 4, size ratio down
 %   to 0.25, gap from 0.05 rho, offsets to 2.5 rho): median error -0.3 %,
 %   90 % of cases within -4.5 to +2.1 % (pairs used for the fit) and
-%   -11 to +4.5 % (random pairs not used for the fit).
+%   -11 to +4.5 % (random pairs not used for the fit), before step 6.
 mAsp = 0.27;  cGap = [0.66 0.06];
 dv = [E2.s - E1.s, E2.z - E1.z];
 d = hypot(dv(1), dv(2));
@@ -64,6 +70,20 @@ if gap > 0
     g1 = 1 + (g1 - 1) * k;
     g2 = 1 + (g2 - 1) * k;
 end
+if (g1 < 1 || g2 < 1) && ~canShield(E1, E2)
+    g1 = max(g1, 1);
+    g2 = max(g2, 1);
+end
+end
+
+function ok = canShield(E1, E2)
+% shielding needs parallel long axes and one projection inside the other
+round1 = E1.c <= 1.1 * E1.b;  round2 = E2.c <= 1.1 * E2.b;
+dt = abs(mod(E1.tilt - E2.tilt + pi / 2, pi) - pi / 2);
+parallel = round1 || round2 || dt <= 20 * pi / 180 + 1e-12;
+if ~parallel, ok = false; return, end
+if E1.b * E1.c <= E2.b * E2.c, Es = E1; El = E2; else, Es = E2; El = E1; end
+ok = all(inside(outline(Es), El, 1 + 1e-9));
 end
 
 function [hpar, rho] = extents(E, dv, d, m)
@@ -84,11 +104,12 @@ x = E.c * cos(t);  y = E.b * sin(t);
 P = [E.s + x * cos(E.tilt) - y * sin(E.tilt), E.z + x * sin(E.tilt) + y * cos(E.tilt)];
 end
 
-function in = inside(P, E)
+function in = inside(P, E, lim)
+if nargin < 3, lim = 1; end
 x = P(:, 1) - E.s;  y = P(:, 2) - E.z;
 u = x * cos(E.tilt) + y * sin(E.tilt);
 v = -x * sin(E.tilt) + y * cos(E.tilt);
-in = (u / E.c).^2 + (v / E.b).^2 < 1;
+in = (u / E.c).^2 + (v / E.b).^2 < lim;
 end
 
 function [g1, g2] = twoPenny(r1, r2, dd, H)

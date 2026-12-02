@@ -18,7 +18,8 @@ function set = defectSet(sizeMm, depthMm, positionMm, varargin)
 %               flpm.defectPopulation): geometry factor F of the valley
 %               with K = F sigma sqrt(pi depth) (NaN for other defects)
 %               and release length, mm
-%     'KFactor' factor on K of each defect (irregular voids: 1.10)
+%     'KFactor' factor on K of each defect (irregular voids:
+%               flpm.internal.irregularFactor, 1.05 + (1 - solidity))
 %   NaN entries (padding of variable-length rows) are removed.
 ip = inputParser;
 ip.addParameter('Population', []);

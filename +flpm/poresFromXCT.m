@@ -63,10 +63,16 @@ function pop = poresFromXCT(pores, diameter, varargin)
 %     'CountCoV'    'auto' or the coefficient of variation of the mean
 %                   count between bars (0 = Poisson only)         ['auto']
 %     'Irregular'   true: the pores are irregular lack-of-fusion voids
-%                   (re-entrant outline). Their K is multiplied by 1.10
-%                   (flpm.internal.constants, docs/MODEL.md "Flat-disk
-%                   check"). Give regular and irregular pores as two
-%                   tables and two calls if a scan holds both      [false]
+%                   (re-entrant outline). Their K is multiplied by
+%                   1.05 + (1 - Solidity), or by 1.25 without a Solidity
+%                   (flpm.internal.irregularFactor, docs/MODEL.md
+%                   "Flat-disk check"). Give regular and irregular pores
+%                   as two tables and two calls if a scan holds both
+%                                                                 [false]
+%     'Solidity'    solidity of the projected outlines of the irregular
+%                   pores (projected area / convex-hull area, normal to
+%                   the load), one value for the set; needs 'Irregular'
+%                                                    [] (unknown: 1.25)
 %     'Name'        label                                       ['pores']
 %
 %   pop is an flpm.defectPopulation('volumetric', ...), or {ring, core},
@@ -102,6 +108,7 @@ ip.addParameter('RingDepth', []);
 ip.addParameter('Clustering', 'auto');
 ip.addParameter('CountCoV', 'auto');
 ip.addParameter('Irregular', false, @(x) isscalar(x) && (islogical(x) || isnumeric(x)));
+ip.addParameter('Solidity', [], @(x) isempty(x) || (isscalar(x) && x > 0 && x <= 1));
 ip.addParameter('Name', 'pores');
 ip.parse(varargin{:});
 o = ip.Results;
@@ -198,8 +205,7 @@ name = o.Name;
 if ~isempty(zone), name = sprintf('%s (%s)', o.Name, zone); end
 args = [sizeArgs, {'Depth', depthDescriptor(D.depth(ex), bounds), 'DepthBounds', bounds, ...
     'CountPerArea', perArea, 'CountModel', 'poisson', 'CountCoV', cv, 'Name', name}];
-kc = flpm.internal.constants();
-kf = 1; if o.Irregular, kf = kc.Kirregular; end
+kf = 1; if o.Irregular, kf = flpm.internal.irregularFactor(o.Solidity); end
 args = [args, {'KFactor', kf}];
 if ~isempty(clu), args = [args, {'Clustering', clu}]; end
 if ~isempty(D.asp), args = [args, {'Aspect', descriptor(max(D.asp(ex), 1))}]; end

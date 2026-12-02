@@ -10,13 +10,14 @@ function k = constants()
 %               sets where flpm.arrestMap splits its depth grid.
 %   rpFactor    cyclic plastic-zone size rp = rpFactor (Kmax/sigma0)^2,
 %               Acta Mater. 237 (2022) Eq. 12
-%   Kirregular  factor on K of an irregular (lack-of-fusion) void with
-%               re-entrant outline: FE of six such shapes gave the highest K
-%               on the front 1.02 to 1.14 times the sqrt(area) value with
-%               the aspect-ratio factor (docs/MODEL.md, Flat-disk check)
+%   Kirregular  factor on K of an irregular (lack-of-fusion) void whose
+%               outline solidity is not known: 1.25, the upper end of FE of
+%               47 such voids (solidity down to 0.79). With a known
+%               solidity S use flpm.internal.irregularFactor(S) =
+%               1.05 + (1 - S) (docs/MODEL.md, Flat-disk check)
 k.Yinternal = 0.5;
 k.Ysurface  = 0.65;
 k.proximity = 0.8;
 k.rpFactor  = 1 / (6*pi);
-k.Kirregular = 1.10;
+k.Kirregular = 1.25;
 end

@@ -56,8 +56,9 @@ function pop = defectPopulation(type, varargin)
 %     'Threshold'       discard sampled sizes <= u (peaks over threshold)
 %     'SizeBounds', 'DepthBounds'  truncation [1e-6 Inf], [0 Inf]
 %     'KFactor'         factor on K of every defect of the population [1];
-%                       1.10 for irregular lack-of-fusion voids
-%                       (flpm.internal.constants, Kirregular)
+%                       1.05 + (1 - solidity) for irregular lack-of-fusion
+%                       voids, 1.25 if the solidity is unknown
+%                       (flpm.internal.irregularFactor)
 %     'ShieldingFactor' surface: Y_R of the roughness valleys, defined with
 %                       the valley depth, K = Y_R s sqrt(pi Rv)
 %                       (flpm.roughnessShielding); 1.12 = unshielded notch.
