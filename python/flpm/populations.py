@@ -10,7 +10,7 @@ depend on the order of evaluation (as with the MATLAB substreams).
 """
 import numpy as np
 from scipy import stats
-from .dists import to_distribution, sample_descriptor, descriptor_icdf
+from .distributions import to_distribution, sample_descriptor, descriptor_icdf
 
 
 def rng_for(seed, k, stream=0):

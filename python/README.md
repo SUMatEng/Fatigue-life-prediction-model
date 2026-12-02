@@ -7,53 +7,65 @@ snake_case. MATLAB remains the reference; it is needed only for figures.
 
 Ported from the consolidated branch at commit `2793a15` (model state `d0c89f1`).
 
+## Layout (grouped by the two papers)
+
+```
+flpm/                      the tool
+  materials.py             constants; R-curve build-up length: mm, 'measured' or 'el_haddad',
+                           rcurve_lengths() gives the bracket, with_rcurve() a copy
+  mechanics.py, _fast.py   K of pores, valleys and interacting cracks, coalescence   (Paper 1)
+  model.py                 crack growth, arrest and the strength search              (Paper 1)
+  body.py                  half-space or round bar
+  pores.py                 pore populations from XCT: spliced size tail, ring/core zones,
+                           bar-to-bar count scatter, clustering                     (Paper 2)
+  surface.py               valley populations from Mahr line profiles               (Paper 2)
+  populations.py, distributions.py   population objects and sampling
+  descriptors.py           severity descriptor (blended, p = 4) and B1              (Paper 2)
+  prediction.py            arrest map, weakest link (fast), Monte Carlo (full)
+  limit.py                 fatigue_limit(): median, 10-90 % band and B1 of a bar
+  extras/                  fitting helpers, also exported as flpm.*: S-N random fatigue-limit
+                           fit (Paper 1), size and dependence fits / copulas (Paper 2),
+                           growth-law fit, threshold scatter. No feature was removed:
+                           finite life, bending and sealed internal cracks stay in the tool
+papers/
+  paper1_validity/kt_diagram.py     single-defect strength vs El Haddad over the R-curve bracket (1b)
+  paper1_validity/hills_2023.py     blind check against Hills et al. (2023)
+  paper2_inputs/population_descriptors.py   spliced tail, severity of tail sizes, B1 of one scan
+tests/                     ported MATLAB tests, equivalence with MATLAB (tests/reference/),
+                           and tests of the additions (test_scope.py)
+```
+
 ## Install and run
 
 ```bash
 cd python
 pip install -r requirements.txt
-python3 -m pytest -q -m "not slow"     # quick tests, about 5 min
-python3 -m pytest -q                   # all tests incl. strength searches, about 1 h on 4 cores
+python3 -m pytest -q -m "not slow"     # quick tests
+python3 -m pytest -q                   # all, incl. strength searches and the MATLAB equivalence cases
 ```
 
 ```python
 import flpm
-P = flpm.fatigue_limit('Ti64-AN', Diameter=7, GaugeLength=10, Pores=pore_table,
+mat = flpm.material('Ti64-AN')                       # measured build-up length, 0.45 mm
+P = flpm.fatigue_limit(mat, Diameter=7, GaugeLength=10, Pores=pore_table,
                        Surface=['profile_1.txt', 'profile_2.txt'], NumBars=200, workers=8)
-flpm.print_summary(P, P['inputs']['material'], {})
+P['amplitude'], P['B1']['amplitude']                 # median and 1 % quantile, MPa amplitude
+for name, l in flpm.rcurve_lengths(mat, kt_fit=0.030).items():   # bracket the R-curve length
+    print(name, flpm.fatigue_limit(flpm.with_rcurve(mat, l if name != 'el_haddad' else 'el_haddad'),
+                                   Diameter=7, GaugeLength=10, Pores=pore_table, Method='fast')['amplitude'])
 ```
 
-Hills et al. (2023) check (data not in the repository):
+Parallel bars use `workers=` (default `$FLPM_WORKERS`, else all cores).
+Scripts that run in parallel need the usual `if __name__ == '__main__':`
+guard (worker processes are started with `forkserver`).
 
-```bash
-python3 validation/compare_hills_2023.py --data <XCT folder> --profiles <Mahr folder> \
-        --bars 16 --gauge 3 --lr 0.45 --workers 4 --out hills.json
-```
-
-## Map MATLAB -> Python
-
-| MATLAB | Python |
-|---|---|
-| `flpm.material`, `options`, `defectSet`, `body` | `flpm.material`, `options`, `defect_set`, `body` (`flpm/core.py`) |
-| `flpm.fatigueLife`, `fatigueStrength` | `flpm.fatigue_life`, `fatigue_strength` (`core.py`) |
-| `+internal` (shape, stressIntensity, pairInteraction, interactionFactor, coalesce, edgeCrackArray, ...) | `flpm.internal` (`internal.py`; numba kernels in `_fast.py`) |
-| `defectPopulation`, `samplePopulation`, `extras.clustering`, copulas, threshold nodes | `population.py` |
-| `arrestMap`, `weakestLink`, `monteCarlo`, `killerDistribution` | `weakest.py` |
-| `poresFromXCT`, `internal.splicedSize`, `extras.fitClustering` | `xct.py` |
-| `profileValleys`, `roughnessShielding`, `roughnessPopulation`, `surfaceFromProfiles` | `surface.py` |
-| `fatigueLimit` | `limit.py` (`fatigue_limit`, `print_summary`) |
-| `fitSN`, `compareSN` | `sn.py` (`fit_sn`, `compare_sn`) |
-| `extras.fitGrowthLaw`, `fitSizeDistribution`, `testDependence` | `extras.py` |
-| `makedist` objects used by the package | `dists.py` (small classes with `cdf`, `icdf`, `pdf`, `random`) |
-| `validation/compareHills2023.m` | `validation/compare_hills_2023.py` |
-
-Not ported: plotting (`plotBody`, `extras.plotProgression`; use MATLAB on the
-saved results) and `extras.bootstrapStrength` (not used by the tool).
-
-Conventions: lengths in mm, stresses as ranges in MPa (as in MATLAB);
-`lRcurve = None` is MATLAB's `[]` (El Haddad build-up length); killer indices
-are 1-based as in MATLAB; percentiles use MATLAB's `prctile` rule
-(`numpy` method `hazen`).
+**Long runs: cache and resume.** `flpm.set_cache('folder')` (or
+`$FLPM_CACHE`, or `--cache folder` on the paper scripts) keeps every strength
+search of an arrest map and every simulated bar as a small file keyed by a
+hash of its inputs. A run that is cut off, e.g. when the cloud container
+stops, continues where it stopped when started again with the same inputs,
+and a repeated fast run reuses its arrest map (about 1260 strength searches).
+Put the folder on durable storage (project files), not in /tmp.
 
 ## Verification against MATLAB
 
@@ -86,7 +98,45 @@ are 1-based as in MATLAB; percentiles use MATLAB's `prctile` rule
 
 ### Hills et al. (2023), Ti64-AN, 16 bars, 3 mm gauge, lRcurve 0.45 mm (amplitude, MPa)
 
-HILLS_TABLE
+| Condition | Measured | MATLAB median (p10-p90) | Python median (p10-p90) |
+|---|---|---|---|
+| 0 min | 130 | 119.5 (110.5-123.2) | 115.3 (105.6-124.6) |
+| 5 min | 150 | 117.4 (103.4-121.6) | 116.9 (101.8-123.7) |
+| 15 min | 170 | 135.1 (125.3-142.2) | 130.1 (120.6-142.0) |
+| 90 min, pores only | 190 | 176.8 (157.3-185.6) | 167.6 (155.4-179.3); 144 bars: 168.0 |
+
+All Python medians lie inside MATLAB's 10-90 % band. The conditions share
+the same pore draws, so the differences are not independent. At 90 min a
+16-bar median of 176.8 has a probability of about 0.025 under the Python
+distribution (144 bars), so a small difference in the pore population cannot
+be excluded; the spliced-fit cancellation above is the candidate (MATLAB's
+fit for these sizes has not been printed). The scanned bar (deterministic)
+is identical: 140.26 MPa amplitude.
+
+## Changes against MATLAB (refactor, separate commit)
+
+The port itself (commit `61c85e9`) is line by line. The refactor that
+follows regroups the code and changes results only where stated:
+
+- **Spliced pore-size fit made numerically robust.** `splicedSize.m`
+  normalises the truncated lognormal with `logncdf(t) - logncdf(u)`. When the
+  optimiser moves mu far below log(u), both round to 1 and the likelihood
+  jumps to a spurious, unbounded optimum. Octave's `fminsearch` lands there
+  for the Hills 2023 sizes (joint t = 74.8 instead of 71.1 um, tail fraction
+  0.11 instead of 0.24). The port now takes the mass from the side of the
+  normal where it does not cancel; elsewhere the two forms agree to 1e-12, so
+  for well-behaved data the fit is unchanged (Hills: identical joint, phi and
+  s; mu differs in the 10th digit).
+- **B1** (1 % quantile) is reported by `fatigue_limit` (`P['B1']`, and a
+  0.01 row in `P['quantiles']`), with a note when it rests on fewer than 500
+  simulated bars.
+- **R-curve length** accepts `'measured'` / `'el_haddad'` besides a length;
+  `rcurve_lengths()` lists the bracket (El Haddad, measured and the range its
+  source allows, plus any named extra length). Defaults are unchanged.
+- **Severity descriptor** `flpm.severity()` (single-pore strength over the
+  defect-free strength, blended with p = 4) for Paper 2.
+- Equivalence with MATLAB is re-checked after the refactor on 19 stored
+  Octave cases (`tests/test_equivalence.py`, relative tolerance 1e-7).
 
 ## Speed
 

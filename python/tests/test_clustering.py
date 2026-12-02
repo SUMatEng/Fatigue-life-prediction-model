@@ -5,7 +5,7 @@ import pytest
 from scipy import stats
 from scipy.spatial import cKDTree
 import flpm
-from flpm.population import rng_for
+from flpm.populations import rng_for
 
 
 def test_default_is_unclustered():

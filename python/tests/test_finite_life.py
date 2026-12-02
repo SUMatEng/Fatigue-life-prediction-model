@@ -2,7 +2,7 @@
 import numpy as np
 import flpm
 import flpm.extras
-from flpm import internal as I
+from flpm import mechanics as I
 
 
 def test_fit_recovers_long_crack_law():

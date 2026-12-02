@@ -1,0 +1,120 @@
+{
+ "source": "MATLAB +flpm at d0c89f1 run in GNU Octave 8.4 (synthetic defects only)",
+ "strength": {
+  "Ti64-AB_internal": {
+   "stress": 288.919577028,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 287.236550366
+  },
+  "Ti64-AB_surface": {
+   "stress": 227.903243636,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 226.224235637
+  },
+  "Ti64-AB_nearsurf": {
+   "stress": 269.173868046,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 268.283084367
+  },
+  "Ti64-AN_internal": {
+   "stress": 442.509785185,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 430.854825549
+  },
+  "Ti64-AN_surface": {
+   "stress": 350.669657449,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 339.336353456
+  },
+  "Ti64-AN_nearsurf": {
+   "stress": 408.86970846,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 402.424626551
+  },
+  "AlSi10Mg-AB_internal": {
+   "stress": 164.844669782,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 164.363137154
+  },
+  "AlSi10Mg-AB_surface": {
+   "stress": 129.905634374,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 129.450534837
+  },
+  "AlSi10Mg-AB_nearsurf": {
+   "stress": 153.787397777,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 153.517542721
+  },
+  "AN_pair_gap05": {
+   "stress": 378.0549424,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 370.174279038
+  },
+  "AN_stacked": {
+   "stress": 413.301619065,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 413.301619065
+  },
+  "AN_aspect_tilt": {
+   "stress": 377.289739549,
+   "status": "Kc",
+   "killer": 3,
+   "onset": 364.132604428
+  },
+  "AN_kfactor": {
+   "stress": 369.716201411,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 357.530824672
+  },
+  "AN_valley_release": {
+   "stress": 309.009338957,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 301.070944902
+  },
+  "AN_valley_pore": {
+   "stress": 269.604007205,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 259.51729966
+  },
+  "AN_roundbar": {
+   "stress": 351.95852801,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 337.111152074
+  },
+  "AN_elhaddad": {
+   "stress": 455.76680537,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 393.313002443
+  },
+  "AN_R-1": {
+   "stress": 408.40792529,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 393.313002443
+  }
+ },
+ "lives_Ti64AB_multi": {
+  "300": 102583.0726,
+  "400": 40898.39417,
+  "450": 28154.63714,
+  "600": 11225.67648
+ },
+ "strength_Ti64AB_multi": 244.98826673
+}

@@ -4,9 +4,9 @@ import re
 import numpy as np
 from scipy import stats, optimize
 from scipy.signal import find_peaks, peak_prominences
-from .internal import edge_crack_array
-from .dists import prctile, Exponential, GeneralizedPareto
-from .population import defect_population
+from .mechanics import edge_crack_array
+from .distributions import prctile, Exponential, GeneralizedPareto
+from .populations import defect_population
 
 
 def roughness_shielding(Rv, RSm):

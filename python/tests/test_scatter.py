@@ -4,7 +4,7 @@ import pytest
 from scipy import stats
 import flpm
 import flpm.extras as E
-from flpm import internal as I
+from flpm import mechanics as I
 
 
 @pytest.fixture(scope='module')
@@ -21,7 +21,7 @@ def wide_map(mat):
 def test_threshold_scatter(mat):
     b = dict(mat, lRcurve=None)
     m = dict(b, dKth_cov=0.1)
-    mats, w = flpm.threshold_nodes(m)
+    mats, w = flpm.extras.threshold_nodes(m)
     assert len(mats) == 7
     assert abs(np.sum(w) - 1) < 1e-12
     f = np.array([q['dKth_lc'] for q in mats]) / m['dKth_lc']

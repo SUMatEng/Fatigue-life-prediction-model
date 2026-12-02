@@ -2,22 +2,24 @@
 
 Port of arrestMap.m, weakestLink.m, monteCarlo.m and killerDistribution.m.
 """
+import hashlib
 import os
+import pickle
 import time
 import multiprocessing
 import numpy as np
 import pandas as pd
-from concurrent.futures import ProcessPoolExecutor
-from . import core
-from .internal import constants
-from .population import sample_population, threshold_nodes, threshold_draw, copula_pdf
-from .dists import quantile
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from .model import options, defect_set, fatigue_strength
+from .mechanics import constants
+from .populations import sample_population, threshold_nodes, threshold_draw, copula_pdf
+from .distributions import quantile
 
 
 # ---- arrestMap.m ----------------------------------------------------------------
 def _one_strength(args):
     a, z, mat, opts = args
-    return core.fatigue_strength(core.defect_set(a, z, 0), mat, opts)['stress']
+    return fatigue_strength(defect_set(a, z, 0), mat, opts)['stress']
 
 
 def _init_worker():
@@ -28,17 +30,85 @@ def _init_worker():
         pass
 
 
+_CACHE = {'dir': None}
+
+
+def set_cache(folder):
+    """Keep every strength search of arrest maps and every simulated bar of
+    Monte Carlo runs as a small file in `folder` (None: off; default
+    $FLPM_CACHE). A run that is cut off (e.g. the cloud container stops)
+    resumes where it stopped when called again with the same inputs, and a
+    repeated arrest map costs nothing. Files are keyed by a hash of the
+    inputs, so changed inputs never reuse old results."""
+    _CACHE['dir'] = folder
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+
+
+def _cache_dir():
+    d = _CACHE['dir'] if _CACHE['dir'] is not None else os.environ.get('FLPM_CACHE')
+    if d:
+        os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _key(fun, item):
+    try:
+        b = pickle.dumps((fun.__module__, fun.__qualname__, item), protocol=4)
+    except Exception:  # noqa: BLE001  (unpicklable input: no caching)
+        return None
+    return hashlib.sha1(b).hexdigest()
+
+
 def _pmap(fun, items, workers):
-    if workers and workers > 1 and len(items) > 1:
+    """map(fun, items), in worker processes when workers > 1, with an optional
+    per-item result cache on disk (see set_cache)."""
+    d = _cache_dir()
+    out = [None] * len(items)
+    todo = list(range(len(items)))
+    keys = [None] * len(items)
+    if d:
+        todo = []
+        for i, it in enumerate(items):
+            keys[i] = _key(fun, it)
+            f = os.path.join(d, keys[i] + '.pkl') if keys[i] else None
+            if f and os.path.exists(f):
+                try:
+                    with open(f, 'rb') as h:
+                        out[i] = pickle.load(h)
+                    continue
+                except Exception:  # noqa: BLE001  (half-written file: recompute)
+                    pass
+            todo.append(i)
+
+    def keep(i, r):
+        out[i] = r
+        if d and keys[i]:
+            tmp = os.path.join(d, keys[i] + '.tmp%d' % os.getpid())
+            with open(tmp, 'wb') as h:
+                pickle.dump(r, h, protocol=4)
+            os.replace(tmp, os.path.join(d, keys[i] + '.pkl'))
+
+    if workers and workers > 1 and len(todo) > 1:
         # forkserver, not fork: the parent may already run numba's OpenMP threads,
-        # and forking such a process aborts ("fork() called from a process already using GNU OpenMP")
+        # and forking such a process aborts ("fork() called from a process already using GNU OpenMP").
+        # Scripts that call this with workers > 1 need an `if __name__ == '__main__':` guard.
         ctx = multiprocessing.get_context('forkserver')
         with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, mp_context=ctx) as ex:
-            return list(ex.map(fun, items, chunksize=1))
-    return [fun(x) for x in items]
+            fut = {ex.submit(fun, items[i]): i for i in todo}
+            for f in as_completed(fut):
+                keep(fut[f], f.result())
+    else:
+        for i in todo:
+            keep(i, fun(items[i]))
+    return out
 
 
 def default_workers():
+    """Worker processes when none are given: $FLPM_WORKERS, else all cores."""
+    env = os.environ.get('FLPM_WORKERS')
+    if env:
+        return max(1, int(env))
     return max(1, (os.cpu_count() or 1))
 
 
@@ -77,7 +147,7 @@ class ArrestMap(dict):
 
 def arrest_map(mat, opts=None, SizeRange=(0.005, 2), NumSizes=36, MaxRelDepth=8, workers=None):
     if opts is None:
-        opts = core.options()
+        opts = options()
     k = constants()
     zc = 1 + 1 / k['proximity']
     sz = np.logspace(np.log10(SizeRange[0]), np.log10(SizeRange[1]), NumSizes)
@@ -155,7 +225,7 @@ def _valley_strength(T, p, mat, opts):
         inn = T['shielding'] == F
         d = T['valleyDepth'][inn]
         g = np.unique(np.exp(np.linspace(np.log(d.min()), np.log(d.max()), 14)))
-        sg = np.array([core.fatigue_strength(core.defect_set(gq * np.sqrt(np.pi * ar), 0, 0, Aspect=ar,
+        sg = np.array([fatigue_strength(defect_set(gq * np.sqrt(np.pi * ar), 0, 0, Aspect=ar,
                                                              Shielding=F, Release=lam), mat, opts)['stress']
                        for gq in g])
         if g.size == 1:
@@ -240,7 +310,7 @@ class WeakestLink(dict):
 
 def weakest_link(pops, mat, SurfaceLength=None, AxialLength=0.0, StressField=None, Map=None,
                  Options=None, NumQuad=(200, 80, 16, 16), Stress=None, workers=None):
-    opts = Options if Options is not None else core.options()
+    opts = Options if Options is not None else options()
     if opts.get('Body'):
         Bd = opts['Body']
         if SurfaceLength is None:
@@ -394,7 +464,7 @@ def _run_one(args):
                nDefects=n, killer=np.nan, killerPopulation=np.nan, killerSize=np.nan, killerDepth=np.nan,
                killerSpacing=np.nan, nEval=0, runtime=0.0)
     if n > 0:
-        res = core.fatigue_strength(st, mat, opts)
+        res = fatigue_strength(st, mat, opts)
         kk = res['killer'] - 1
         row.update(stress=res['stress'], converged=res['converged'], stepInSN=res['stepInSN'],
                    N=res['N'], status=res['status'], killer=res['killer'])
@@ -409,7 +479,7 @@ def _run_one(args):
 def monte_carlo(pops, mat, SurfaceLength=None, AxialLength=0.0, NumSimulations=400, Seed=0,
                 Options=None, DefectSets=None, workers=None, return_sets=False):
     """flpm.monteCarlo. workers: processes (default: all cores)."""
-    opts = Options if Options is not None else core.options()
+    opts = Options if Options is not None else options()
     sampleInside = DefectSets is None
     Bd = opts.get('Body')
     if Bd and Bd.get('surfaceLength') is not None:

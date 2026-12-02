@@ -9,7 +9,7 @@ The data are not in the repository. data_folder must hold
   Collated_Porosity_Database/XCT_Pore_Data_rebuilt.csv   (bars S1-S3)
 and profile_folder the Mahr profiles *_{0,5,15}min.txt.
 
-  python3 compare_hills_2023.py --data DIR --profiles DIR [--bars 16] [--gauge 3] [--lr 0.45|eh|0.030]
+  python3 papers/paper1_validity/hills_2023.py --data DIR --profiles DIR [--bars 16] [--gauge 3] [--lr 0.45|eh|0.030]
 """
 import argparse
 import glob
@@ -20,7 +20,7 @@ import time
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 import flpm  # noqa: E402
 
 
@@ -44,7 +44,7 @@ def compare_hills(data_folder, profile_folder, NumBars=40, Seed=1, GaugeLength=1
                   workers=None, conditions=(0, 1, 2, 3), Method='full'):
     mat = flpm.material('Ti64-AN')
     if LRcurve != 'default':
-        mat['lRcurve'] = LRcurve
+        mat = flpm.with_rcurve(mat, LRcurve)
     P, D = hills_pores(data_folder)
     cond = ['0 min', '5 min', '15 min', '90 min (pores only)']
     tag = ['0min', '5min', '15min', '']
@@ -60,7 +60,7 @@ def compare_hills(data_folder, profile_folder, NumBars=40, Seed=1, GaugeLength=1
                                workers=workers, Method=Method)
         q = Q['quantiles'].set_index('probability')
         r = dict(condition=cond[k], measured=measured[k], amplitude=Q['amplitude'],
-                 p10=q.loc[0.1, 'amplitude'], p90=q.loc[0.9, 'amplitude'],
+                 p10=q.loc[0.1, 'amplitude'], p90=q.loc[0.9, 'amplitude'], B1=Q['B1']['amplitude'],
                  governing=Q['governing'].to_dict('list'),
                  scanned=Q.get('scanned', {}).get('amplitude', np.nan), seconds=time.time() - t0,
                  bars=Q['bars']['stress'].tolist() if 'bars' in Q else None)
@@ -79,11 +79,14 @@ if __name__ == '__main__':
     ap.add_argument('--gauge', type=float, default=10)
     ap.add_argument('--lr', default='default', help="R-curve length in mm, 'eh' for the El Haddad rule")
     ap.add_argument('--workers', type=int, default=None)
-    ap.add_argument('--conditions', default='0,1,2,3')
+    ap.add_argument('--conditions', default='0,1,2,3', help='0 = 0 min, 1 = 5 min, 2 = 15 min, 3 = 90 min')
     ap.add_argument('--method', default='full')
     ap.add_argument('--out', default=None)
+    ap.add_argument('--cache', default=None, help='folder for per-bar / per-search results (resume after a stop)')
     a = ap.parse_args()
-    lr = a.lr if a.lr == 'default' else (None if a.lr == 'eh' else float(a.lr))
+    if a.cache:
+        flpm.set_cache(a.cache)
+    lr = a.lr if a.lr in ('default', 'measured', 'el_haddad') else ('el_haddad' if a.lr == 'eh' else float(a.lr))
     res = compare_hills(a.data, a.profiles, a.bars, a.seed, a.gauge, lr, a.workers,
                         [int(c) for c in a.conditions.split(',')], a.method)
     if a.out:

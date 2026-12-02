@@ -2,17 +2,34 @@
 import numpy as np
 from scipy import stats, special, optimize
 from scipy.spatial import cKDTree
-from .dists import PiecewiseLinear, Exponential, Kernel, prctile, silverman_bandwidth
-from .population import defect_population, clustering
-from .internal import constants
-from . import core
+from .distributions import PiecewiseLinear, Exponential, Kernel, prctile, silverman_bandwidth
+from .populations import defect_population, clustering
+from .mechanics import constants
+from .body import body
 
 
 # ---- splicedSize.m -------------------------------------------------------------
 def _log_trunc_logn(b, mu, sg, u, t):
-    Z = stats.lognorm.cdf(t, sg, scale=np.exp(mu)) - stats.lognorm.cdf(u, sg, scale=np.exp(mu))
-    pdf = stats.lognorm.pdf(b, sg, scale=np.exp(mu))
-    return np.log(np.maximum(pdf, np.finfo(float).tiny)) - np.log(max(Z, np.finfo(float).tiny))
+    """Log density of a lognormal truncated to (u, t].
+
+    The normalising mass Z = F(t) - F(u) is taken from the side of the normal
+    where it does not cancel. MATLAB's splicedSize.m subtracts the two CDFs
+    directly; when the optimiser moves mu far below log(u) both CDFs round to
+    1, Z to 0, and the likelihood jumps to a spurious, unbounded optimum
+    (Octave's fminsearch lands there for the Hills 2023 sizes). Away from
+    that region the two forms are identical."""
+    if not (np.isfinite(mu) and np.isfinite(sg) and 0 < sg < 1e6):
+        return np.full(np.size(b), -1e300)
+    zu = (np.log(u) - mu) / sg
+    zt = (np.log(t) - mu) / sg
+    if zu > 0:      # both in the upper tail: difference of survival functions, in logs
+        lZ = stats.norm.logsf(zu) + np.log1p(-np.exp(min(stats.norm.logsf(zt) - stats.norm.logsf(zu), 0.0)))
+    else:
+        lZ = stats.norm.logcdf(zt) + np.log1p(-np.exp(min(stats.norm.logcdf(zu) - stats.norm.logcdf(zt), 0.0)))
+    if not np.isfinite(lZ):
+        return np.full(np.size(b), -1e300)
+    with np.errstate(all='ignore'):
+        return stats.lognorm.logpdf(b, sg, scale=np.exp(mu)) - lZ
 
 
 def spliced_size(a, u):
@@ -497,7 +514,7 @@ def _zone_population(D, inn, bounds, zone, o, clu, cfit):
     pop['fit'] = dict(sizeModel=model, threshold=u, nPores=a.size, nExceedances=int(ex.sum()), spliced=sp,
                       meanExcess=np.mean(D['a'][ex] - u), countCoV=cv, clusteringFit=cfit, zone=zone,
                       zoneTest=None, scanLength=D['Ls'], scanDiameter=D['diameter'], perArea=perArea)
-    B = core.body('roundBar', Diameter=D['diameter'], GaugeLength=D['Ls'])
+    B = body('roundBar', Diameter=D['diameter'], GaugeLength=D['Ls'])
     extra = {}
     if D['asp'] is not None:
         extra['Aspect'] = np.maximum(D['asp'][ex], 1)

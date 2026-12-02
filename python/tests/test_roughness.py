@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 import flpm
-from flpm import internal as I
+from flpm import mechanics as I
 
 
 @pytest.fixture(scope='module')

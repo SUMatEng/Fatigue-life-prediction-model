@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from scipy import stats
 import flpm
-from flpm import internal as I
+from flpm import mechanics as I
 
 L = 22.9
 
@@ -77,7 +77,7 @@ def test_threshold_thinning():
 def test_data_vector_gives_kernel_fit():
     data = 0.04 + 0.02 * np.random.default_rng(0).random(300)
     p = flpm.defect_population('volumetric', Size=data, Depth=0.3, Count=9)
-    assert isinstance(p['size']['value'] if isinstance(p['size'], dict) else p['size'], flpm.dists.Kernel)
+    assert isinstance(p['size']['value'] if isinstance(p['size'], dict) else p['size'], flpm.Kernel)
     s = flpm.sample_population(p, simulation=1, SurfaceLength=L)
     np.testing.assert_array_equal(s['depth'], 0.3)
 

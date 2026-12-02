@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 import flpm
-from flpm import internal as I
+from flpm import mechanics as I
 from conftest import close, state
 
 
@@ -292,7 +292,7 @@ def test_measured_length_is_used():
 
 
 def test_k_factor_in_populations(ti64ab):
-    k = flpm.internal.constants()
+    k = flpm.mechanics.constants()
     assert k['Kirregular'] == 1.10
     args = dict(Size=flpm.makedist('Lognormal', mu=np.log(0.05), sigma=0.25),
                 Depth=flpm.makedist('Uniform', lower=0.2, upper=3), Count=20)

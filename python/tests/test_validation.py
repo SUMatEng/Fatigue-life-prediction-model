@@ -19,7 +19,7 @@ def simulate_rfl(seed, n):
 
 def test_rfl_recovers_parameters():
     S, N, ro = simulate_rfl(7, 400)
-    F = flpm.fit_sn(S, N, ro)
+    F = flpm.extras.fit_sn(S, N, ro)
     assert abs(F['params']['b1'] + 2.5) < 0.5
     assert abs(np.exp(F['params']['mu_g']) / 250 - 1) < 0.05
     assert abs(F['params']['s_g'] - 0.08) < 0.04
@@ -35,9 +35,9 @@ def test_model_limit_comparison():
     rs = np.random.default_rng(1)
     right = 250 * np.exp(0.08 * rs.standard_normal(5000))
     wrong = 200 * np.exp(0.08 * rs.standard_normal(5000))
-    Ff = flpm.fit_sn(S, N, ro)
-    C1 = flpm.compare_sn(Ff, flpm.fit_sn(S, N, ro, FatigueLimit=right))
-    C2 = flpm.compare_sn(Ff, flpm.fit_sn(S, N, ro, FatigueLimit=wrong))
+    Ff = flpm.extras.fit_sn(S, N, ro)
+    C1 = flpm.extras.compare_sn(Ff, flpm.extras.fit_sn(S, N, ro, FatigueLimit=right))
+    C2 = flpm.extras.compare_sn(Ff, flpm.extras.fit_sn(S, N, ro, FatigueLimit=wrong))
     assert C1['p'] > 0.01
     assert C2['p'] < 1e-3
     assert C1['deltaAIC'] > C2['deltaAIC']

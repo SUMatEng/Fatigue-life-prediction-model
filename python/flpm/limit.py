@@ -1,11 +1,15 @@
-"""fatigueLimit.m: the entry point of the tool."""
+"""The entry point of the tool (fatigueLimit.m): the fatigue limit of a round
+bar from its XCT pores and surface profiles, as a distribution over bars with
+its median, 10-90 % band and B1 (the 1 % quantile)."""
 import numpy as np
 import pandas as pd
-from . import core
-from .xct import pores_from_xct
+from .materials import material as _material
+from .body import body
+from .model import options, fatigue_strength
+from .pores import pores_from_xct
 from .surface import surface_from_profiles
-from .weakest import monte_carlo, weakest_link
-from .dists import quantile
+from .prediction import monte_carlo, weakest_link
+from .distributions import quantile
 
 
 def _joint_sets(sets):
@@ -44,7 +48,7 @@ def _weighted_median(x, w):
 
 
 def _predict(pops, names, mat, opts, method, o, notes):
-    p = np.array([0.05, 0.10, 0.50, 0.90, 0.95])
+    p = np.array([0.01, 0.05, 0.10, 0.50, 0.90, 0.95])
     P = {}
     if not pops:
         q = mat['dSigma_e'] * np.ones(p.size)
@@ -68,6 +72,9 @@ def _predict(pops, names, mat, opts, method, o, notes):
             P['bars'] = T
             if o['NumBars'] < 100:
                 notes.append('Only %d bars were simulated: the 5 %% and 95 %% quantiles are rough.' % o['NumBars'])
+            if o['NumBars'] < 500:
+                notes.append('B1 (the 1 %% quantile) from %d simulated bars is extrapolated by the sample '
+                             'quantile; use the fast method or at least 500 bars for B1.' % o['NumBars'])
         else:
             W = weakest_link(pops, mat, Options=opts, workers=o['workers'])
             q = np.array([W.quantile(pp) for pp in p])
@@ -87,6 +94,7 @@ def _predict(pops, names, mat, opts, method, o, notes):
     P['amplitude'] = P['range'] / 2
     P['maxStress'] = P['range'] / (1 - R)
     P['quantiles'] = pd.DataFrame(dict(probability=p, amplitude=q / 2, range=q, maxStress=q / (1 - R)))
+    P['B1'] = dict(amplitude=float(q[0]) / 2, range=float(q[0]), maxStress=float(q[0]) / (1 - R))
     return P, notes
 
 
@@ -140,12 +148,12 @@ def fatigue_limit(material, Diameter=None, GaugeLength=None, Pores=None, ScanDia
         raise ValueError("flpm:fatigueLimit:bar: Give the bar 'Diameter' and 'GaugeLength' (mm).")
     if Method not in ('full', 'fast'):
         raise ValueError("Method must be 'full' or 'fast'")
-    mat = core.material(material) if isinstance(material, str) else material
+    mat = _material(material) if isinstance(material, str) else material
     notes = []
     o = dict(Diameter=Diameter, GaugeLength=GaugeLength, LoadRatio=LoadRatio, NumBars=NumBars, Seed=Seed,
              workers=workers, Loading=Loading, RunOut=RunOut)
-    B = core.body('roundBar', Diameter=Diameter, GaugeLength=GaugeLength, Loading=Loading)
-    opts = core.options(LoadRatio=LoadRatio, TargetLife=RunOut, ResidualStress=ResidualStress, Body=B)
+    B = body('roundBar', Diameter=Diameter, GaugeLength=GaugeLength, Loading=Loading)
+    opts = options(LoadRatio=LoadRatio, TargetLife=RunOut, ResidualStress=ResidualStress, Body=B)
     pops = []
     scanned = []
     if Pores is not None:
@@ -211,11 +219,11 @@ def fatigue_limit(material, Diameter=None, GaugeLength=None, Pores=None, ScanDia
                      % (1e3 * P['boundedSurface']['maxDepth'], PB['amplitude'], P['amplitude']))
     if scanned:
         f = scanned[0]['fit']
-        Bs = core.body('roundBar', Diameter=f['scanDiameter'], GaugeLength=f['scanLength'], Loading=Loading)
+        Bs = body('roundBar', Diameter=f['scanDiameter'], GaugeLength=f['scanLength'], Loading=Loading)
         os_ = dict(opts); os_['Body'] = Bs
         M = _joint_sets([p['measured'] for p in scanned])
         M = _most_critical(M, 200)
-        S = core.fatigue_strength(M, mat, os_)
+        S = fatigue_strength(M, mat, os_)
         k = S['killer'] - 1
         P['scanned'] = dict(amplitude=S['stress'] / 2, range=S['stress'], maxStress=S['stress'] / (1 - LoadRatio),
                             killerSize=M['size'][k], killerDepth=M['depth'][k], nPores=len(M['size']))
@@ -233,6 +241,7 @@ def print_summary(P, mat, o):
     print('  median: amplitude %.0f MPa (range %.0f, max %.0f)' % (P['amplitude'], P['range'], P['maxStress']))
     q = P['quantiles'].set_index('probability')
     print('  10-90 %%: amplitude %.0f to %.0f MPa' % (q.loc[0.1, 'amplitude'], q.loc[0.9, 'amplitude']))
+    print('  B1 (1 %% quantile): amplitude %.0f MPa' % P['B1']['amplitude'])
     for _, g in P['governing'].iterrows():
         print('  set by %s in %.0f %% of bars (median size %.0f um)' % (g['population'], 100 * g['share'],
                                                                        1e3 * g['medianSize']))

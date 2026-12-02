@@ -3,9 +3,9 @@ testDependence. (Plotting stays in MATLAB; clustering/fitClustering are in
 population.py / xct.py.)"""
 import numpy as np
 from scipy import stats, optimize
-from . import core
-from .internal import newman_u
-from . import dists
+from ..materials import material
+from ..mechanics import newman_u
+from .. import distributions as dists
 
 
 def _fminsearch(f, x0, maxfev, xtol=1e-10, ftol=1e-12):
@@ -15,7 +15,7 @@ def _fminsearch(f, x0, maxfev, xtol=1e-10, ftol=1e-12):
 
 
 def fit_growth_law(dK, dadN, LoadRatio=0.1, Material=None, Closure=True, FixExponents=False):
-    mat = Material if Material is not None else core.material('Ti64-AB')
+    mat = Material if Material is not None else material('Ti64-AB')
     x = np.asarray(dK, float).ravel(); y = np.asarray(dadN, float).ravel()
     ok = np.isfinite(x) & np.isfinite(y) & (x > 0) & (y > 0)
     R = (np.asarray(LoadRatio, float).ravel() * np.ones(x.size))[ok]

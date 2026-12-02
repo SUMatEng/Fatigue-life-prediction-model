@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 import flpm
-from flpm import internal as I
+from flpm import mechanics as I
 
 PAIRS = np.array([
     [1, 1, 2.2, 0, 0, 1, 1, 1.1668, 1.1668, 1.1682, 1.1658],

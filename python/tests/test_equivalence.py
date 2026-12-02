@@ -1,0 +1,58 @@
+"""Equivalence with the MATLAB code: strengths and lives from +flpm (commit d0c89f1)
+run unchanged in GNU Octave 8.4, for synthetic defect sets covering every branch of
+the model (materials, surface and near-surface pores, pairs, stacked pores, aspect and
+tilt, K factor, valleys with shielding release, a round bar, El Haddad length, R = -1).
+The reference numbers are in tests/reference/octave_d0c89f1.json."""
+import json
+import os
+import numpy as np
+import pytest
+import flpm
+
+REF = json.load(open(os.path.join(os.path.dirname(__file__), 'reference', 'octave_d0c89f1.json')))
+RTOL = 1e-7
+
+
+def _cases():
+    a = 0.06; r = a / np.sqrt(np.pi); d = 0.04
+    C = {}
+    for name in ('Ti64-AB', 'Ti64-AN', 'AlSi10Mg-AB'):
+        C[name + '_internal'] = (name, flpm.defect_set(0.05, 1, 0), {})
+        C[name + '_surface'] = (name, flpm.defect_set(0.05, 0.02, 0), {})
+        C[name + '_nearsurf'] = (name, flpm.defect_set(0.05, 0.04, 0), {})
+    C['AN_pair_gap05'] = ('Ti64-AN', flpm.defect_set([a, a], 1, [0, 2.5 * r]), {})
+    C['AN_stacked'] = ('Ti64-AN', flpm.defect_set([a, a], 1, [0, 0.5 * r], Axial=[0, r]), {})
+    C['AN_aspect_tilt'] = ('Ti64-AN', flpm.defect_set([0.05, 0.04, 0.06], [0.05, 0.08, 0.2], [0, 0.07, 0.1],
+                                                      Axial=[0, 0.01, 0.03], Aspect=[1, 2, 1.5], Tilt=[0, 30, 80]), {})
+    C['AN_kfactor'] = ('Ti64-AN', flpm.defect_set(0.06, 0.5, 0, KFactor=1.1), {})
+    C['AN_valley_release'] = ('Ti64-AN', flpm.defect_set(d * np.sqrt(np.pi * 10), 0, 0, Aspect=10, Shielding=0.8,
+                                                         Release=0.05), {})
+    C['AN_valley_pore'] = ('Ti64-AN', flpm.defect_set([0.04 * np.sqrt(np.pi * 10), 0.05], [0, 0.09], 0,
+                                                      Aspect=[10, 1], Shielding=[0.9, np.nan]), {})
+    C['AN_roundbar'] = ('Ti64-AN', flpm.defect_set([0.08, 0.05, 0.06], [0.12, 0.6, 1.2], [0, 2, 5], Axial=[1, 2.5, 4]),
+                        dict(Body=flpm.body('roundBar', Diameter=3, GaugeLength=5)))
+    C['AN_elhaddad'] = (('Ti64-AN', 'el_haddad'), flpm.defect_set(0.06, 1, 0), {})
+    C['AN_R-1'] = ('Ti64-AN', flpm.defect_set(0.06, 1, 0), dict(LoadRatio=-1))
+    return C
+
+
+CASES = _cases()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize('tag', sorted(CASES))
+def test_strength_equals_matlab(tag):
+    name, d, o = CASES[tag]
+    m = flpm.material(name[0], lRcurve=name[1]) if isinstance(name, tuple) else flpm.material(name)
+    r = flpm.fatigue_strength(d, m, flpm.options(**o))
+    e = REF['strength'][tag]
+    assert r['status'] == e['status'] and r['killer'] == e['killer']
+    np.testing.assert_allclose(r['onset'], e['onset'], rtol=RTOL)
+    np.testing.assert_allclose(r['stress'], e['stress'], rtol=RTOL)
+
+
+def test_multi_defect_lives_equal_matlab():
+    m = flpm.material('Ti64-AB')
+    multi = flpm.defect_set([0.06, 0.045, 0.07, 0.05, 0.055], [0.25, 0.20, 1.65, 0.15, 0.23], [0, 0.05, 5, 9, 0.12])
+    for s, N in REF['lives_Ti64AB_multi'].items():
+        np.testing.assert_allclose(flpm.fatigue_life(float(s), multi, m)['N'], N, rtol=1e-9)

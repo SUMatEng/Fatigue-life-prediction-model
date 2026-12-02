@@ -1,38 +1,12 @@
-"""Material, options, defect sets, body, crack growth and strength solver.
-
-Port of material.m, options.m, defectSet.m, body.m, prepareState.m,
-fatigueLife.m and fatigueStrength.m.
+"""The defect model: options, defect sets, crack growth from interacting defects
+and the strength search (options.m, defectSet.m, prepareState.m, fatigueLife.m,
+fatigueStrength.m). The physics it calls lives in mechanics.py.
 """
 import numpy as np
-from functools import partial
-from . import internal as I
+from . import mechanics as I
+from .materials import rcurve_length
 
 
-# ---- material.m ------------------------------------------------------------
-def _base(name, C1, p, m, alpha, dKlc, dKeff, dSe, KIC, s0, lR):
-    return dict(name=name, C1=C1, p=p, m=m, alpha=alpha, dKth_lc=dKlc, dKth_eff=dKeff,
-                dSigma_e=dSe, KIC=KIC, sigma0=s0, dKth_cov=0.0, lRcurve=lR, sealed=None)
-
-
-def material(name, **overrides):
-    """flpm.material(name, field=value, ...). lRcurve in mm (None = El Haddad rule)."""
-    key = name.replace('_', '-').lower()
-    if key in ('ti64-ab', 'ti64-af', 'ti-6al-4v'):
-        mat = _base('Ti64-AB', 1.61e-10, 0.35, 2.77, 2.73, 2.70, 1.80, 450, 50.0, 1100, 0.45)
-    elif key == 'ti64-an':
-        mat = _base('Ti64-AN', 1.87e-11, 0.35, 2.94, 1.11, 5.6, 2.7, 487, 50.0, 900, 0.45)
-    elif key in ('alsi10mg-ab', 'alsi10mg', 'al-10si-mg'):
-        mat = _base('AlSi10Mg-AB', 12.7e-9, 0.48, 1.30, 3.53, 1.26, 1.03, 182, 37.4, 304, 0.15)
-    else:
-        raise ValueError('flpm:material:unknown: Unknown material "%s".' % name)
-    for k, v in overrides.items():
-        if k not in mat:
-            raise ValueError('flpm:material:field: Unknown material field "%s".' % k)
-        mat[k] = v
-    return mat
-
-
-# ---- options.m ---------------------------------------------------------------
 def options(LoadRatio=0.1, TargetLife=1e7, Eta=0.005, MaxStep=1e4, MinStep=1, StressTol=0.05,
             RecordHistory=False, ResidualStress=None, Body=None):
     """flpm.options(...). ResidualStress: callable depth(mm) -> MPa; Body: body(...)."""
@@ -72,67 +46,6 @@ def defect_set(size, depth, position, Axial=None, Aspect=None, Tilt=None, Shield
     if Population is not None:
         out['population'] = _col(Population, n)[keep]
     return out
-
-
-# ---- body.m --------------------------------------------------------------------
-def body(type='halfSpace', Diameter=None, GaugeLength=0, Loading='axial', StressField=None):
-    B = dict(type=type, gaugeLength=GaugeLength, loading=Loading, diameter=np.inf,
-             sectionArea=np.inf, surfaceLength=None)
-    if type == 'halfSpace':
-        if Loading != 'axial':
-            raise ValueError('flpm:body:loading')
-        B['stressField'] = None
-        B['fromCartesian'] = _from_half_space
-    elif type == 'roundBar':
-        D = Diameter
-        if D is None or not np.isfinite(D) or D <= 0:
-            raise ValueError('flpm:body:diameter: A round bar needs a positive Diameter (mm).')
-        R = D / 2
-        B['diameter'] = D
-        B['sectionArea'] = np.pi * R ** 2
-        B['surfaceLength'] = np.pi * D
-        if Loading == 'axial':
-            B['stressField'] = None
-        elif Loading == 'bending':
-            B['stressField'] = partial(_bending_field, R)
-        elif Loading == 'rotatingBending':
-            B['stressField'] = partial(_rotating_field, R)
-        else:
-            raise ValueError('Loading must be axial, bending or rotatingBending')
-        B['fromCartesian'] = partial(_from_cyl, R=R)
-        B['toCartesian'] = partial(_to_cyl, R=R)
-    else:
-        raise ValueError('type must be halfSpace or roundBar')
-    if StressField is not None:
-        B['stressField'] = StressField
-        B['loading'] = 'custom'
-    return B
-
-
-def _bending_field(R, dep, pos, ax):
-    return (1 - dep / R) * np.cos(pos / R)
-
-
-def _rotating_field(R, dep, pos, ax):
-    return (1 - dep / R) + 0 * pos
-
-
-def _from_half_space(x, y, z, a, **kw):
-    return defect_set(a, y, x, Axial=z, **kw)
-
-
-def _from_cyl(x, y, z, a, R, **kw):
-    x = np.asarray(x, float).ravel(); y = np.asarray(y, float).ravel()
-    rho = np.hypot(x, y)
-    if np.any(rho > R * 1.02):
-        raise ValueError('flpm:body:outside: Defect centres lie outside the bar.')
-    return defect_set(np.asarray(a, float).ravel(), np.maximum(R - rho, 0), R * np.arctan2(y, x),
-                      Axial=np.asarray(z, float).ravel(), **kw)
-
-
-def _to_cyl(dep, pos, ax, R):
-    rho = R - dep
-    return rho * np.cos(pos / R), rho * np.sin(pos / R), ax + 0 * rho
 
 
 # ---- prepareState.m --------------------------------------------------------------
@@ -205,16 +118,6 @@ def _life_constants(mat, opts):
     c['rpFactor'] = k['rpFactor']
     c['proximity'] = k['proximity']
     return c
-
-
-def rcurve_length(mat):
-    """Build-up length (m): mat['lRcurve'] (mm) or the El Haddad difference."""
-    k = I.constants()
-    if mat.get('lRcurve') is not None and np.size(mat['lRcurve']) > 0:
-        return float(mat['lRcurve']) * 1e-3
-    a0 = (1 / np.pi) * (mat['dKth_lc'] / (k['Ysurface'] * mat['dSigma_e'])) ** 2
-    a0e = (1 / np.pi) * (mat['dKth_eff'] / (k['Ysurface'] * mat['dSigma_e'])) ** 2
-    return a0 - a0e
 
 
 def _front_advance(S):
