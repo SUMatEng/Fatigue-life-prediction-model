@@ -46,7 +46,7 @@ classdef FlpmFlatDiskTest < matlab.unittest.TestCase
 
         function kFactorInPopulations(tc)
             k = flpm.internal.constants();
-            tc.verifyEqual(k.Kirregular, 1.10);
+            tc.verifyEqual(k.Kirregular, 1.25);
             args = {'Size', makedist('Lognormal', 'mu', log(0.05), 'sigma', 0.25), ...
                 'Depth', makedist('Uniform', 'lower', 0.2, 'upper', 3), 'Count', 20};
             p0 = flpm.defectPopulation('volumetric', args{:});
@@ -55,11 +55,11 @@ classdef FlpmFlatDiskTest < matlab.unittest.TestCase
             s0 = flpm.samplePopulation(p0, 'simulation', 1, 'SurfaceLength', 20);
             s1 = flpm.samplePopulation(p1, 'simulation', 1, 'SurfaceLength', 20);
             tc.verifyFalse(isfield(s0, 'kfactor'));
-            tc.verifyEqual(s1.kfactor, 1.10 * ones(size(s1.size)));
+            tc.verifyEqual(s1.kfactor, 1.25 * ones(size(s1.size)));
             % closed form: the whole strength distribution moves by 1/f
             W0 = flpm.weakestLink(p0, tc.mat, 'SurfaceLength', 20);
             W1 = flpm.weakestLink(p1, tc.mat, 'SurfaceLength', 20, 'Map', W0.map);
-            tc.verifyEqual(W1.median, W0.median / 1.10, 'RelTol', 1e-9);
+            tc.verifyEqual(W1.median, W0.median / 1.25, 'RelTol', 1e-9);
         end
 
         function irregularPoresFromXCT(tc)
@@ -72,8 +72,19 @@ classdef FlpmFlatDiskTest < matlab.unittest.TestCase
             p1 = flpm.poresFromXCT(T, 7, 'ScanLength', 5, 'Threshold', 0.03, 'Irregular', true);
             tc.verifyEqual(p0.kFactor, 1);
             tc.verifyFalse(isfield(p0.measured, 'kfactor'));
-            tc.verifyEqual(p1.kFactor, 1.10);
-            tc.verifyEqual(p1.measured.kfactor, 1.10 * ones(size(p1.measured.size)));
+            tc.verifyEqual(p1.kFactor, 1.25);
+            tc.verifyEqual(p1.measured.kfactor, 1.25 * ones(size(p1.measured.size)));
+            p2 = flpm.poresFromXCT(T, 7, 'ScanLength', 5, 'Threshold', 0.03, ...
+                'Irregular', true, 'Solidity', 0.85);
+            tc.verifyEqual(p2.kFactor, 1.20, 'AbsTol', 1e-12);
+        end
+
+        function irregularFactorFollowsSolidity(tc)
+            % FE of 47 voids (Paper 1a): K excess about 1.05 + (1 - S)
+            f = flpm.internal.irregularFactor([1 0.95 0.9 0.8 NaN]);
+            tc.verifyEqual(f, [1.05 1.10 1.15 1.25 1.25], 'AbsTol', 1e-12);
+            tc.verifyEqual(flpm.internal.irregularFactor(), 1.25);
+            tc.verifyError(@() flpm.internal.irregularFactor(1.2), 'flpm:irregular:solidity');
         end
     end
 end

@@ -9,8 +9,8 @@ function S = prepareState(defects)
 %       aspect    aspect ratio of the defect in the plane normal to the
 %                 load, long/short (values below 1 are inverted)
 %       tilt      angle of the long axis to the free surface, degrees
-%       kfactor   factor on K of each defect (1.10 for irregular voids,
-%                 flpm.internal.constants; default 1)
+%       kfactor   factor on K of each defect (irregular voids:
+%                 flpm.internal.irregularFactor; default 1)
 n = numel(defects.size);
 req = {'size', 'depth', 'position'};
 for k = 1:numel(req)

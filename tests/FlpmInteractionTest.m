@@ -29,7 +29,7 @@ classdef FlpmInteractionTest < matlab.unittest.TestCase
             1 2    0      0      0.5  1      2       0.7620 0.7620  0.7814 0.7822
             3 1    3.9373 0      0.3  0.4160 0.4160  1.0165 1.0549  1.0059 1.0729   % random pairs
             1 2    2.6005 0      0    0.8089 2.4268  1.0752 1.0645  1.0647 1.0673
-            1 1.5  0.6355 0      1.0  0.5204 0.5204  1.0005 0.8817  1.0026 0.8716];
+            1 1.5  0.6355 0      1.0  0.5204 0.5204  1.0005 1.0000  1.0026 0.8716];   % crack 2 partly outside: no shielding credit (was 0.8817)
     end
 
     methods (Test)
@@ -50,8 +50,32 @@ classdef FlpmInteractionTest < matlab.unittest.TestCase
                 [g1, g2] = pairOf(P(k, :), 0);
                 e(k, :) = [g1 g2] ./ P(k, 10:11) - 1;
             end
-            tc.verifyLessThan(max(abs(e(:))), 0.07);
-            tc.verifyLessThan(abs(median(e(:))), 0.01);
+            floored = P(:, 8:9) == 1 & P(:, 10:11) < 1;      % shielding not credited
+            tc.verifyLessThan(max(abs(e(~floored))), 0.07);
+            tc.verifyLessThan(abs(median(e(~floored))), 0.01);
+            tc.verifyGreaterThan(e(floored), 0);             % conservative
+        end
+
+        function crossedPairsGetNoShielding(tc)
+            % FE (Paper 1a, 2 Dec 2026): a 2:1 crack over a 2:1 crack turned
+            % by 90 deg, planes H apart, second crack shifted f*2 along x.
+            % FE gives 0.86 to 1.14; Kachanov with effective radii gave
+            % 0.75 to 0.81, and 0.007 to 0.32 for the shifted pair.
+            E = @(s, b, c, t) struct('s', s, 'z', 0, 'b', b, 'c', c, 'tilt', t);
+            for H = [0.2 0.5 1.0]
+                for f = [0 0.5]
+                    [g1, g2] = flpm.internal.pairInteraction(E(0, 1, 2, 0), E(2 * f, 1, 2, pi/2), H);
+                    tc.verifyGreaterThanOrEqual([g1 g2], [1 1]);
+                end
+            end
+            % parallel and stacked: shielding kept (FE 0.72, 0.65)
+            [g1, g2] = flpm.internal.pairInteraction(E(0, 1, 2, 0), E(0, 1, 2, 0), 0.2);
+            tc.verifyLessThan([g1 g2], [0.8 0.8]);
+            % within 20 deg still counts as parallel; 30 deg does not
+            g = flpm.internal.pairInteraction(E(0, 1, 2, 0), E(0, 0.5, 1, 15 * pi/180), 0.5);
+            tc.verifyLessThan(g, 1);
+            g = flpm.internal.pairInteraction(E(0, 1, 2, 0), E(0, 0.5, 1, 30 * pi/180), 0.5);
+            tc.verifyEqual(g, 1);
         end
 
         function pairIsInvariantToRotation(tc)
