@@ -27,15 +27,15 @@ function mat = material(name, varargin)
 %                     (lRcurve = []); a given lRcurve is not scattered.
 %       lRcurve       length of the threshold build-up (R-curve) in
 %                     dKth = dKth,eff + (dKth,lc - dKth,eff)(1 - exp(-sqrt(Da/l))),
-%                     mm; [] = the difference of the El Haddad lengths of
-%                     dKth,lc and dKth,eff (Y = 0.65). Predefined values are
+%                     mm; [] (default) = the difference of the El Haddad
+%                     lengths of dKth,lc and dKth,eff (Y = 0.65). Lengths
 %                     fitted to measured cyclic R-curves of PBF-LB alloys
-%                     (long through-cracks; see docs/MODEL.md, R-curve length):
+%                     (long through-cracks) are an upper bracket, set by
+%                     hand (see docs/MODEL.md, R-curve length):
 %                       AlSi10Mg  0.15  Roveda et al., Int. J. Fatigue 175
 %                                       (2023) 107808, as-built, R = 0.1
 %                       Ti-6Al-4V 0.45  Patriarca et al., Adv. Eng. Mater. 26
-%                                       (2024) 2400447 (heat-treated; used
-%                                       for both AB and AN)
+%                                       (2024) 2400447 (heat-treated)
 %       sealed        growth constants of cracks that do not break the
 %                     free surface (internal environment: vacuum-like, or
 %                     the build gas in the pore), as a struct with any of
@@ -50,11 +50,11 @@ function mat = material(name, varargin)
 
 switch lower(strrep(name, '_', '-'))
     case {'ti64-ab', 'ti64-af', 'ti-6al-4v'}
-        mat = base('Ti64-AB', 1.61e-10, 0.35, 2.77, 2.73, 2.70, 1.80, 450, 50.0, 1100, 0.45);
+        mat = base('Ti64-AB', 1.61e-10, 0.35, 2.77, 2.73, 2.70, 1.80, 450, 50.0, 1100, []);
     case {'ti64-an'}
-        mat = base('Ti64-AN', 1.87e-11, 0.35, 2.94, 1.11, 5.6, 2.7, 487, 50.0, 900, 0.45);
+        mat = base('Ti64-AN', 1.87e-11, 0.35, 2.94, 1.11, 5.6, 2.7, 487, 50.0, 900, []);
     case {'alsi10mg-ab', 'alsi10mg', 'al-10si-mg'}
-        mat = base('AlSi10Mg-AB', 12.7e-9, 0.48, 1.30, 3.53, 1.26, 1.03, 182, 37.4, 304, 0.15);
+        mat = base('AlSi10Mg-AB', 12.7e-9, 0.48, 1.30, 3.53, 1.26, 1.03, 182, 37.4, 304, []);
     otherwise
         error('flpm:material:unknown', 'Unknown material "%s".', name);
 end

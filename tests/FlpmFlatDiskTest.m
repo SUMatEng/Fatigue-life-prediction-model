@@ -36,12 +36,54 @@ classdef FlpmFlatDiskTest < matlab.unittest.TestCase
         end
 
         function kFactorScalesTheStrength(tc)
-            % K is linear in the stress: a factor f on K divides the limit by f
-            s1 = flpm.fatigueStrength(flpm.defectSet(0.08, 2, 0), tc.mat);
-            s2 = flpm.fatigueStrength(flpm.defectSet(0.08, 2, 0, 'KFactor', 1.10), tc.mat);
-            tc.verifyEqual(s2.stress, s1.stress / 1.10, 'RelTol', 2e-3);
+            % K is linear in the stress: a factor f on K divides the onset
+            % stress by f; the limit lies between 1/f and 1 because the
+            % factor decays while the threshold builds up
+            k = flpm.internal.constants();
+            d0 = flpm.defectSet(0.08, 2, 0);
+            d1 = flpm.defectSet(0.08, 2, 0, 'KFactor', 1.10);
+            s1 = flpm.fatigueStrength(d0, tc.mat);
+            s2 = flpm.fatigueStrength(d1, tc.mat);
+            tc.verifyGreaterThanOrEqual(s2.stress, s1.stress / 1.10 * (1 - 2e-3));
+            tc.verifyLessThan(s2.stress, s1.stress);
+            S = flpm.internal.prepareState(d1);
+            Y0 = flpm.internal.stressIntensity(flpm.internal.prepareState(d0));
+            tc.verifyEqual(flpm.internal.stressIntensity(S), 1.10 * Y0, 'RelTol', 1e-12);
             tc.verifyError(@() flpm.fatigueLife(100, struct('size', 0.08, 'depth', 2, ...
                 'position', 0, 'kfactor', -1), tc.mat), 'flpm:defects:kfactor');
+        end
+
+        function irregularFactorDecaysWithGrowth(tc)
+            % f(e) = 1 + (f - 1)(1 - e/L), L = max(0.3, 2 (f - 1.05)),
+            % e = relative growth of sqrt(area); 1 beyond L
+            f0 = [1.10; 1.25; 1.38];            % S = 0.95, unknown, 0.67
+            L = [0.3; 0.4; 0.66];
+            d = flpm.defectSet(0.08 * ones(3, 1), 2, [0; 5; 10], 'KFactor', f0);
+            S = flpm.internal.prepareState(d);
+            Y0 = flpm.internal.stressIntensity(S) ./ f0;
+            for e = [0 0.15 0.3 0.5 0.7]
+                T = S; T.a = S.a0 * (1 + e);
+                ref = 1 + (f0 - 1) .* max(1 - e ./ L, 0);
+                tc.verifyEqual(flpm.internal.stressIntensity(T) ./ Y0, ref, 'RelTol', 1e-12);
+            end
+        end
+
+        function breakThroughRaisesY(tc)
+            % a sub-surface pore that has grown through its ligament has
+            % Y = 0.72; a defect open to the surface from the start 0.65
+            k = flpm.internal.constants();
+            tc.verifyEqual(k.Ybreak, 0.72);
+            r = 0.05 / sqrt(pi);
+            d = flpm.defectSet([0.05; 0.05], [1.3 * r; 0.5 * r], [0; 5]);
+            S = flpm.internal.prepareState(d);
+            tc.verifyEqual(S.sub0, [true; false]);
+            [Y, ~, cls] = flpm.internal.stressIntensity(S);
+            tc.verifyEqual(cls, [0; 2]);
+            tc.verifyEqual(Y, [k.Yinternal; k.Ysurface], 'RelTol', 1e-12);
+            T = S; T.a = 1.5 * S.a;             % both now break the surface
+            [Y, ~, cls] = flpm.internal.stressIntensity(T);
+            tc.verifyEqual(cls, [2; 2]);
+            tc.verifyEqual(Y, [k.Ybreak; k.Ysurface], 'RelTol', 1e-12);
         end
 
         function kFactorInPopulations(tc)

@@ -33,7 +33,7 @@ K = Y σ √(π A), where A is the effective √area.
 | Class | Condition | A | Y |
 |---|---|---|---|
 | Internal | ligament t = z − r > 0 | √area | 0.5 × F_sub (below) |
-| Surface-breaking | z ≤ r | √(area of the disc below the surface) | 0.65 |
+| Surface-breaking | z ≤ r | √(area of the disc below the surface) |0.65 from the start; 0.72 after break-through of a sub-surface defect |
 
 A pore close to the surface stays an internal defect while its ligament
 is intact. The free surface raises its K by the factor F_sub (section
@@ -73,11 +73,19 @@ F     = 1 − (1 − U^m)(1 − e^(−√(Δa/l)))
   0.37 to 0.57 for other conditions (Roveda et al., Int. J. Fatigue 175
   (2023) 107808, Table A2), i.e. close to a square root.
 
-### R-curve length (decision of 1 Dec 2026)
+### R-curve length (decision of 2 Dec 2026)
 
-The build-up length l is fitted to measured cyclic R-curves, not derived
-from El Haddad lengths (which gave 12 µm for AlSi10Mg-AB, 15 µm for
-Ti64-AB and 76.5 µm for Ti64-AN):
+The default build-up length l is the difference of the El Haddad lengths
+of ΔKth,lc and ΔKth,eff (`lRcurve = []`; 12 µm for AlSi10Mg-AB, 15 µm for
+Ti64-AB and 76.5 µm for Ti64-AN). On the blind Hills 2023 check no single
+length reproduces all four surface conditions: the El Haddad length
+reproduces the as-built and the 90 min (pore-governed) limits and is
+12–14 % low at 5 and 15 min, a gap attributed to the surface input; a
+length fitted to single-defect Kitagawa–Takahashi data (30 µm) fits the
+surface-governed conditions and is 13 % high for pores; the measured
+long-crack lengths below are 10–22 % low throughout. The lengths fitted
+to measured cyclic R-curves are kept as an upper bracket, set by hand
+(`flpm.material(name, 'lRcurve', value)`):
 
 | Material | l (mm) | Source and fit |
 |---|---|---|
@@ -147,8 +155,30 @@ real cavity and as a flat crack of the same outline. Shapes are synthetic
   `'Irregular', true` with optional `'Solidity', S` in
   `flpm.poresFromXCT`. Which pores are irregular is the user's call; no
   descriptor threshold has been validated.
+  Since 2 Dec 2026 the factor is the value at the void and decays
+  linearly to 1 as the crack grows out of it:
+
+  ```
+  f(e) = 1 + (f − 1)(1 − e/L)   for e < L,   1 beyond
+  e = (√area − √area₀)/√area₀,   L = max(0.3, 2(1 − S)) = max(0.3, 2(f − 1.05))
+  ```
+
+  with √area₀ the void's own projected size; L = 0.4 for the fallback
+  1.25. FE growth runs: excess within 5 % of the rule at e = 0.27 to 0.34
+  for S = 0.79 to 0.89 and at e = 0.70 for S = 0.67. The rule holds for
+  internal and surface-breaking voids. A linked crack takes the largest
+  factor of its members and restarts the decay from the hull
+  (conservative). `flpm.weakestLink` and the fast method of
+  `flpm.fatigueLimit` divide the arrest map by the undecayed factor,
+  which is conservative.
 * Near-surface pores: 0.61 to 0.95 before the ligament breaks, 0.97 to
   1.11 after. Surface pits: 0.93 to 1.07.
+  Since 2 Dec 2026 a crack that started at a sub-surface defect and has
+  broken through its ligament has Y = 0.72 instead of 0.65 (FE 0.67 to
+  0.75 over growth of up to one equivalent radius after break-through,
+  5 cases). Defects that break the surface from the start (pits,
+  valleys) keep 0.65 (FE 0.59 to 0.69, depth/half-width 0.23 to 2.3). A
+  linked crack with any sub-surface member counts as broken through.
 * Valley formula K = 1.12 σ √(π depth), without shielding: 0.65 to 0.69
   for a pit-shaped valley (length 3 × depth), 0.78 to 0.90 for a groove
   8 × depth long. Not changed: a line profile gives no valley length.

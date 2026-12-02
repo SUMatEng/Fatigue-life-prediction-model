@@ -185,8 +185,10 @@ classdef FlpmInteractionTest < matlab.unittest.TestCase
 
         function subSurfacePorePassesTwoChecks(tc)
             % A pore below the surface: with a thick ligament it is an
-            % internal pore; as the ligament thins the strength falls to
-            % that of the pore open to the surface, and stays there.
+            % internal pore; as the ligament thins the strength falls. A
+            % crack that breaks through a thin ligament has Y = 0.72
+            % (constants, Ybreak), so the strength settles 0.65/0.72 of
+            % that of the same pore open to the surface from the start.
             mat = flpm.material('Ti64-AN');
             a = 0.06;  r = a / sqrt(pi);
             lig = [20 1 0.5 0.1 0.02];
@@ -196,7 +198,9 @@ classdef FlpmInteractionTest < matlab.unittest.TestCase
             tc.verifyEqual(s(1), deep, 'RelTol', 0.02);
             tc.verifyTrue(all(diff(s(1:3)) < 0));
             tc.verifyLessThan(open, 0.9 * deep);
-            tc.verifyEqual(s(4:5), open * [1 1], 'RelTol', 0.03);
+            k = flpm.internal.constants();
+            tc.verifyEqual(s(4:5), open * k.Ysurface / k.Ybreak * [1 1], 'RelTol', 0.03);
+            tc.verifyLessThan(s(4:5), open * [1 1]);
         end
 
         function stackedPoresLinkOnlyAfterACrackStarts(tc)

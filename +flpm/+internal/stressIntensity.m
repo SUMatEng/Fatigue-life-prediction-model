@@ -17,8 +17,10 @@ function [Y, A, cls, fw] = stressIntensity(S, D)
 %   ligament is intact; the free surface then raises its K through
 %   flpm.internal.interactionFactor (factor F of
 %   flpm.internal.surfaceFactor). When a crack has grown through the
-%   ligament it is a surface crack (Y = 0.65) with the threshold it has
-%   built up on the way. Murakami's rule (a defect with a ligament below
+%   ligament it is a surface crack with Y = 0.72 (constants, Ybreak; FE
+%   of the re-entrant front after break-through) and the threshold it has
+%   built up on the way; a defect that breaks the surface from the start
+%   keeps Y = 0.65. Murakami's rule (a defect with a ligament below
 %   h/0.8 is a surface defect that includes the ligament) is the limit of
 %   this for thin ligaments.
 %
@@ -65,6 +67,7 @@ if any(surf)
     inside = b(surf) .* c(surf) .* (acos(-t) + t .* sqrt(max(1 - t.^2, 0)));
     A(surf) = sqrt(inside);
     Y(surf) = k.Ysurface;
+    if isfield(S, 'sub0'), Y(surf & S.sub0) = k.Ybreak; end
 end
 sn = surf;
 A(sn) = min(A(sn), sqrt(10) * (z(sn) + h(sn)));
@@ -83,8 +86,17 @@ if isfield(S, 'F0')
     end
 end
 
-% Irregular voids: factor on K (S.kf, 1 for regular defects).
-if isfield(S, 'kf'), Y = Y .* S.kf; end
+% Irregular voids: factor on K (S.kf at the void, 1 for regular defects),
+% decaying linearly to 1 as the crack grows out of the void.
+if isfield(S, 'kf')
+    kf = S.kf;
+    if isfield(S, 'a0')
+        e = max(S.a ./ S.a0 - 1, 0);
+        L = max(k.KirregularDecay, 2 * (S.kf - 1.05));
+        kf = 1 + (S.kf - 1) .* max(1 - e ./ L, 0);
+    end
+    Y = Y .* kf;
+end
 
 fw = ones(size(A));
 if nargin > 1 && isfinite(D)

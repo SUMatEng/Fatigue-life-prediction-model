@@ -64,6 +64,7 @@ while numel(S.a) > 1
         if isfield(S, 'F0'), S.F0(rep) = NaN; end  % a linked crack is no longer a shielded valley
         S.ext(rep) = max(S.ext(m));
         if isfield(S, 'kf'), S.kf(rep) = max(S.kf(m)); end
+        if isfield(S, 'sub0'), S.sub0(rep) = any(S.sub0(m)); end
         S.dK(rep) = max(S.dK(m));
         keep(m(m ~= rep)) = false;
     end
