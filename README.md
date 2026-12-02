@@ -16,6 +16,10 @@ Murakami √area framework, located by distance from the free surface, with no
 specimen diameter ([docs/MODEL.md](docs/MODEL.md)). The review of the earlier
 code is in [docs/REVIEW.md](docs/REVIEW.md).
 
+**Python (runs in the cloud):** the same tool, ported and verified against
+this MATLAB code, is in [`python/`](python/README.md). New runs use the
+Python version; MATLAB is kept as the reference and for figures.
+
 ## The tool: `flpm.fatigueLimit`
 
 One call predicts the fatigue limit of an LPBF bar, its scatter between
