@@ -52,8 +52,8 @@ Roughness valleys are described in the section Surface roughness.
 
 ```
 da/dN = C1 F ΔK^(m−p) (ΔK − ΔKth)^p,     a = √area
-F     = 1 − (1 − U^m)(1 − e^(−√(Δa/l)))
-ΔKth  = ΔKth,eff + (ΔKth,lc − ΔKth,eff)(1 − e^(−√(Δa/l)))
+F     = U0^m − (U0^m − U^m)(1 − e^(−√(Δa/l)))
+ΔKth  = ΔKth,eff + (ΔKth,lc(R) − ΔKth,eff)(1 − e^(−√(Δa/l)))
 ΔK    = Y Δσ √(π (A + rp)),   rp = (1/6π)(Kmax/σ0)²     [Acta Eq. 12]
 ```
 
@@ -61,7 +61,25 @@ F     = 1 − (1 − U^m)(1 − e^(−√(Δa/l)))
   (see *R-curve length* below); with `lRcurve = []` it is the difference of
   the El Haddad lengths for ΔKth,lc and ΔKth,eff with Y = 0.65.
 * A crack starts to grow when F₂ΔK ≥ ΔKth,eff, with
-  F₂ = 1 − (1 − U)(1 − e^(−√(Δa/l))).
+  F₂ = U0 − (U0 − U)(1 − e^(−√(Δa/l))).
+* Load ratio (decision of 2 Dec 2026). ΔK is the full range. A crack
+  without a wake is open only while the load is tensile, so
+  U0 = min(1, Kmax/ΔK): 1 for R ≥ 0 and 1/(1 − R) for R < 0. Closure then
+  builds up from U0 to Newman's U(R). The long-crack threshold of the
+  material is measured at `mat.Rref` (0.1) and scales with closure,
+  ΔKth,lc(R) = ΔKth,lc U(Rref)/U(R), not below ΔKth,eff. At R = 0.1 nothing
+  changes. For the three materials the arrest at R = −1 is governed by the
+  check F₂ΔK ≥ ΔKth,eff; the scaled ΔKth,lc keeps the two checks consistent
+  and matters only for materials whose ΔKth,lc exceeds ΔKth,eff/U(Rref). The limit amplitude of a single defect at R = −1 over that at
+  R = 0.1 is 1.4 to 1.9 for Ti64-AN (largest for small defects) and about
+  2.0 for AlSi10Mg-AB; before this change it was 1.0 to 1.25 and 1.1 to
+  1.8, because the compressive half of the cycle counted in full at
+  onset. Limits: the build-up length l is that of Rref; the defect-free
+  strength `dSigma_e` is not converted and must be given at the load
+  ratio of the calculation; with residual stress the same rules use the
+  local load ratio, so ΔKth,lc also changes at R = 0.1 where the residual
+  stress is not zero; Newman's U depends strongly on the constraint
+  factor α (U(0.1)/U(−1) = 1.38 for α = 1.11, 1.99 for α = 3.53).
 * The build-up goes with √(Δa/l), not Δa/l (decision of 1 Dec 2026). An
   exponential in Δa/l has a finite slope at Δa = 0, so cracks from defects
   smaller than ΔKth,eff·l / (2(ΔKth,lc − ΔKth,eff)) can never arrest and the
@@ -413,7 +431,8 @@ z (mm). At a defect centred at depth z:
 Kmax = (σ_max + σ_res(z)) Y √(π A),   R_loc = (σ_min + σ_res)/(σ_max + σ_res)
 ```
 
-The range ΔK is unchanged. Closure uses U(R_loc). The plastic zone uses
+The range ΔK is unchanged. Closure uses U(R_loc), also in U0 and in
+ΔKth,lc(R_loc) (see *Crack growth*). The plastic zone uses
 the local Kmax, and the K_IC check also uses it. A crack with
 σ_max + σ_res ≤ 0 is closed throughout the cycle and does not grow. The
 residual stress is evaluated at the defect centre: there is no gradient

@@ -242,10 +242,18 @@ dKg = s .* Y .* sqrt(pi * (A + rp));
 decay = exp(-sqrt(max(S.ext, 0) / c.l));    % steep start of the build-up
 [C1, dKe, dKl, noCl] = flpm.internal.growthParameters(S, mat);
 U = U .* ones(size(S.a));
-U(noCl) = 1;
+% Load ratio. A crack without a wake is open while the load is tensile:
+% U0 = min(1, Kmax/dK), which is 1/(1 - R) for R < 0. Closure then builds
+% up from U0 to Newman's U(R) along the R-curve. The long-crack threshold
+% was measured at mat.Rref and scales with closure,
+% dKth,lc(R) = dKth,lc U(Rref)/U(R), not below dKth,eff.
+U0 = min(1, kmax) .* ones(size(S.a));
+cl = ~noCl;
+dKl(cl) = max(dKl(cl) .* flpm.internal.newmanU(mat.Rref, mat.alpha) ./ max(U(cl), eps), dKe(cl));
+U(noCl) = U0(noCl);
 dKth = dKe + (dKl - dKe) .* (1 - decay);
-F1 = 1 - (1 - U.^mat.m) .* (1 - decay);
-F2 = 1 - (1 - U) .* (1 - decay);
+F1 = U0.^mat.m - (U0.^mat.m - U.^mat.m) .* (1 - decay);
+F2 = U0 - (U0 - U) .* (1 - decay);
 active = F2 .* dK >= dKe & isOpen;
 rate = zeros(size(S.a));
 g = active & dKg > dKth;

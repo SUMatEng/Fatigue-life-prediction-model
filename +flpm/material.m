@@ -15,9 +15,14 @@ function mat = material(name, varargin)
 %   Fields (MPa, MPa*sqrt(m), m/cycle):
 %       C1, p, m      NASGRO constants (Zhang/Maierhofer form)
 %       alpha         constraint factor in Newman's closure function
-%       dKth_lc       long-crack threshold at the load ratio of the data
+%       dKth_lc       long-crack threshold at the load ratio Rref
+%       Rref          load ratio at which dKth_lc was measured          [0.1]
+%                     At another load ratio R the model uses
+%                     dKth_lc U(Rref)/U(R) (Newman's closure ratio U)
 %       dKth_eff      intrinsic threshold
-%       dSigma_e      defect-free fatigue strength (stress range)
+%       dSigma_e      defect-free fatigue strength (stress range) at the
+%                     load ratio of the calculation; it is not converted
+%                     between load ratios
 %       KIC           fracture toughness
 %       sigma0        cyclic yield strength (plastic-zone size)
 %       dKth_cov      coefficient of variation of dKth_lc between specimens
@@ -73,5 +78,5 @@ end
 function mat = base(name, C1, p, m, alpha, dKlc, dKeff, dSe, KIC, s0, lR)
 mat = struct('name', name, 'C1', C1, 'p', p, 'm', m, 'alpha', alpha, ...
     'dKth_lc', dKlc, 'dKth_eff', dKeff, 'dSigma_e', dSe, 'KIC', KIC, ...
-    'sigma0', s0, 'dKth_cov', 0, 'lRcurve', lR, 'sealed', []);
+    'sigma0', s0, 'dKth_cov', 0, 'lRcurve', lR, 'sealed', [], 'Rref', 0.1);
 end

@@ -198,6 +198,35 @@ classdef FlpmPhysicsTest < matlab.unittest.TestCase
             tc.verifyLessThan(st, s0);                     % tension hurts
         end
 
+        function loadRatioFollowsClosure(tc)
+            % R < 0: only the tensile part of the cycle opens a crack
+            % without a wake, and dKth,lc scales with Newman's closure
+            % ratio. R = 0.1 is the reference and is unchanged.
+            mat = flpm.material('AlSi10Mg-AB');
+            d = flpm.defectSet(0.5, 3, 0);                 % large internal defect
+            s01 = flpm.fatigueStrength(d, mat, flpm.options('LoadRatio', 0.1));
+            sm1 = flpm.fatigueStrength(d, mat, flpm.options('LoadRatio', -1));
+            s0  = flpm.fatigueStrength(d, mat, flpm.options('LoadRatio', 0));
+            tc.verifyEqual(sm1.onset, 2 * s0.onset, 'RelTol', 1e-9);
+            tc.verifyEqual(s01.onset, s0.onset, 'RelTol', 1e-9);
+            u = flpm.internal.newmanU(0.1, mat.alpha) / flpm.internal.newmanU(-1, mat.alpha);
+            tc.verifyEqual(sm1.stress / s01.stress, u, 'RelTol', 0.03);
+            % a threshold measured at R = -1 is not scaled at R = -1. The
+            % limit is then not higher (here the check U dK >= dKth,eff
+            % governs the arrest, so it is the same)
+            m2 = flpm.material('AlSi10Mg-AB', 'Rref', -1);
+            r = flpm.fatigueStrength(d, m2, flpm.options('LoadRatio', -1));
+            tc.verifyLessThanOrEqual(r.stress, sm1.stress + 0.1);
+            % Ti64-AN (little change of closure with R): between the
+            % long-crack ratio and the onset ratio of 2
+            mat = flpm.material('Ti64-AN');
+            d = flpm.defectSet(0.1, 3, 0);
+            a = flpm.fatigueStrength(d, mat, flpm.options('LoadRatio', 0.1)).stress;
+            b = flpm.fatigueStrength(d, mat, flpm.options('LoadRatio', -1)).stress;
+            tc.verifyGreaterThan(b / a, 1.35);
+            tc.verifyLessThan(b / a, 2);
+        end
+
         function noCoalescenceWhenApart(tc)
             a = 0.05e-3;
             S = state([a a], [1e-3 1e-3], [0 3*a]);
