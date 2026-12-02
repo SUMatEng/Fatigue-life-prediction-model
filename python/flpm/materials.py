@@ -10,7 +10,9 @@ Predefined materials (Macallister, Deillon & Becker, Mater. Des. 266 (2026)
 Fields (MPa, MPa m^0.5, m/cycle): C1, p, m (NASGRO), alpha (Newman
 constraint), dKth_lc, dKth_eff, dSigma_e (defect-free strength, range), KIC,
 sigma0 (cyclic yield), dKth_cov (scatter of dKth_lc, see extras), lRcurve,
-sealed (internal-crack growth constants, see extras).
+sealed (internal-crack growth constants, see extras), Rref (load ratio at which
+dKth_lc was measured, 0.1; at another R the model uses dKth_lc U(Rref)/U(R) with
+Newman's closure ratio U; dSigma_e is not converted between load ratios).
 
 R-curve build-up length
 -----------------------
@@ -47,7 +49,7 @@ MEASURED_RCURVE = {
 def _base(name, C1, p, m, alpha, dKlc, dKeff, dSe, KIC, s0):
     return dict(name=name, C1=C1, p=p, m=m, alpha=alpha, dKth_lc=dKlc, dKth_eff=dKeff,
                 dSigma_e=dSe, KIC=KIC, sigma0=s0, dKth_cov=0.0, lRcurve=None,
-                sealed=None)
+                sealed=None, Rref=0.1)
 
 
 def material(name, **overrides):

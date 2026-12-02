@@ -148,10 +148,20 @@ def _growth_rates(S, Y, A, s, c, mat):
     decay = np.exp(-np.sqrt(np.maximum(S['ext'], 0) / c['l']))
     C1, dKe, dKl, noCl = I.growth_parameters(S, mat)
     U = U * np.ones(S['a'].size)
-    U[noCl] = 1
+    # Load ratio. A crack without a wake is open while the load is tensile:
+    # U0 = min(1, Kmax/dK), which is 1/(1 - R) for R < 0. Closure then builds
+    # up from U0 to Newman's U(R) along the R-curve. The long-crack threshold
+    # was measured at mat['Rref'] and scales with closure,
+    # dKth,lc(R) = dKth,lc U(Rref)/U(R), not below dKth,eff.
+    U0 = np.minimum(1, kmax) * np.ones(S['a'].size)
+    cl = ~noCl
+    dKl = np.array(dKl, float) * np.ones(S['a'].size)
+    dKl[cl] = np.maximum(dKl[cl] * I.newman_u(mat.get('Rref', 0.1), mat['alpha']) / np.maximum(U[cl], I._EPS),
+                         (dKe * np.ones(S['a'].size))[cl])
+    U[noCl] = U0[noCl]
     dKth = dKe + (dKl - dKe) * (1 - decay)
-    F1 = 1 - (1 - U ** mat['m']) * (1 - decay)
-    F2 = 1 - (1 - U) * (1 - decay)
+    F1 = U0 ** mat['m'] - (U0 ** mat['m'] - U ** mat['m']) * (1 - decay)
+    F2 = U0 - (U0 - U) * (1 - decay)
     active = (F2 * dK >= dKe) & isOpen
     rate = np.zeros(S['a'].size)
     g = active & (dKg > dKth)
@@ -307,6 +317,11 @@ def _growth_onset(defects, mat, opts):
     f = I.local_stress(S, fld)
     with np.errstate(divide='ignore'):
         s = np.min(dKe / (f * Y * np.sqrt(np.pi * A))) * (1 + 1e-9)
+    # only the tensile part of the cycle opens a crack without a wake (R < 0).
+    # With residual stress the local load ratio differs per defect and the
+    # full range is kept as the lower end of the bracket.
+    if opts.get('ResidualStress') is None:
+        s = s * max(1, 1 - opts['LoadRatio'])
     if not np.isfinite(s):
         raise ValueError('flpm:fatigueStrength:noStress: No defect lies in a tensile part of the stress field.')
     return s

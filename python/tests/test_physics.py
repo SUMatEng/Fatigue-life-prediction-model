@@ -270,6 +270,28 @@ def test_k_factor_scales_the_strength(ti64ab):
         flpm.fatigue_life(100, dict(size=0.08, depth=2, position=0, kfactor=-1), ti64ab)
 
 
+def test_load_ratio_follows_closure():
+    # R < 0: only the tensile part of the cycle opens a crack without a wake,
+    # and dKth,lc scales with Newman's closure ratio. R = 0.1 is the reference.
+    mat = flpm.material('AlSi10Mg-AB')
+    d = flpm.defect_set(0.5, 3, 0)
+    s01 = flpm.fatigue_strength(d, mat, flpm.options(LoadRatio=0.1))
+    sm1 = flpm.fatigue_strength(d, mat, flpm.options(LoadRatio=-1))
+    s0 = flpm.fatigue_strength(d, mat, flpm.options(LoadRatio=0))
+    close(sm1['onset'], 2 * s0['onset'], rtol=1e-9)
+    close(s01['onset'], s0['onset'], rtol=1e-9)
+    u = I.newman_u(0.1, mat['alpha']) / I.newman_u(-1, mat['alpha'])
+    close(sm1['stress'] / s01['stress'], u, rtol=0.03)
+    close([s01['onset'], sm1['onset'], s01['stress'], sm1['stress']], [51.965136, 103.930273, 58.298, 114.567], rtol=1e-5)
+    m2 = flpm.material('AlSi10Mg-AB', Rref=-1)
+    assert flpm.fatigue_strength(d, m2, flpm.options(LoadRatio=-1))['stress'] <= sm1['stress'] + 0.1
+    mat = flpm.material('Ti64-AN')
+    d = flpm.defect_set(0.1, 3, 0)
+    a = flpm.fatigue_strength(d, mat, flpm.options(LoadRatio=0.1))['stress']
+    b = flpm.fatigue_strength(d, mat, flpm.options(LoadRatio=-1))['stress']
+    assert 1.35 < b / a < 2 and abs(b / a - 1.6669) < 1e-3
+
+
 def test_irregular_factor_decays_with_growth():
     # f(e) = 1 + (f - 1)(1 - e/L), L = max(0.3, 2 (f - 1.05)), e = relative
     # growth of sqrt(area); 1 beyond L

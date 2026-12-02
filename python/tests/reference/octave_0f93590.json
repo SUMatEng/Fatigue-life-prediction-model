@@ -1,5 +1,5 @@
 {
- "source": "MATLAB +flpm at f81728a (b5a6bc1 plus El Haddad default length, irregular factor decaying with growth, Y = 0.72 after ligament break-through) run in GNU Octave 8.4 (synthetic defects only)",
+ "source": "MATLAB +flpm at 0f93590 (f81728a plus the closure-based load-ratio treatment; R = 0.1 cases are identical to f81728a) run in GNU Octave 8.4 (synthetic defects only)",
  "strength": {
   "Ti64-AB_internal": {
    "stress": 322.243504942,
@@ -104,10 +104,10 @@
    "onset": 393.313002443
   },
   "AN_R-1": {
-   "stress": 458.148192689,
+   "stress": 797.073381513,
    "status": "Kc",
    "killer": 1,
-   "onset": 393.313002443
+   "onset": 786.626004885
   },
   "AN_measured": {
    "stress": 406.717908483,
@@ -138,6 +138,42 @@
    "status": "Kc",
    "killer": 2,
    "onset": 192.093887372
+  },
+  "AN_R0": {
+   "stress": 458.186602162,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 393.313002443
+  },
+  "AN_R05": {
+   "stress": 407.063593739,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 393.313002443
+  },
+  "Al_surface_R-1": {
+   "stress": 203.64028109,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 194.051412466
+  },
+  "Al_Rref-1_R-1": {
+   "stress": 114.566886733,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 103.930272869
+  },
+  "AN_pair_R-1": {
+   "stress": 582.922407831,
+   "status": "Kc",
+   "killer": 2,
+   "onset": 576.281662115
+  },
+  "AN_residual_R-1": {
+   "stress": 770.388232452,
+   "status": "Kc",
+   "killer": 1,
+   "onset": 392.864860169
   }
  },
  "lives_Ti64AB_multi": {

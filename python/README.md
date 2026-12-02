@@ -6,7 +6,7 @@ instead of a desktop MATLAB session. Same model, same defaults, same names in
 snake_case. MATLAB remains the reference; it is needed only for figures.
 
 Ported from the consolidated branch at commit `2793a15` (model state `d0c89f1`);
-model changes up to `f81728a` mirrored (see below).
+model changes up to `0f93590` mirrored (see below).
 
 ## Layout (grouped by the two papers)
 
@@ -137,6 +137,14 @@ is identical: 140.26 MPa amplitude.
   cases and 4 lives agree to 1e-7 / 1e-9 (`tests/reference/octave_f81728a.json`).
   Numbers quoted further up in this file for the default material predate
   this change where they say 0.45 mm.
+- `0f93590` (approved by Thorsten, 2 Dec 2026): closure-based load ratio.
+  Material field `Rref = 0.1` (load ratio of `dKth_lc`); in the growth law
+  `U0 = min(1, Kmax/dK)`, `dKth,lc(R) = dKth,lc U(Rref)/U(R)` (not below
+  `dKth,eff`) for cracks with closure, and closure builds up from `U0` to
+  `U(R)` along the R-curve; the growth onset is multiplied by `max(1, 1 - R)`
+  when no residual stress is given. R = 0.1 without residual stress is
+  unchanged. Checked against Octave running `0f93590`: 29 strength cases
+  (`tests/reference/octave_0f93590.json`).
 
 ## Changes against MATLAB (refactor, separate commit)
 
