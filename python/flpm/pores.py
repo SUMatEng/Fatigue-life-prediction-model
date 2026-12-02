@@ -4,7 +4,7 @@ from scipy import stats, special, optimize
 from scipy.spatial import cKDTree
 from .distributions import PiecewiseLinear, Exponential, Kernel, prctile, silverman_bandwidth
 from .populations import defect_population, clustering
-from .mechanics import constants
+from .mechanics import constants, irregular_factor
 from .body import body
 
 
@@ -428,7 +428,7 @@ def _descriptor(v):
 
 
 def pores_from_xct(pores, diameter, ScanLength=None, SizeModel='spliced', Threshold=None, Zones='auto',
-                   RingDepth=None, Clustering='auto', CountCoV='auto', Irregular=False, Name='pores'):
+                   RingDepth=None, Clustering='auto', CountCoV='auto', Irregular=False, Solidity=None, Name='pores'):
     if SizeModel not in ('spliced', 'exponential'):
         raise ValueError('SizeModel must be spliced or exponential')
     if not (np.isscalar(diameter) and np.isfinite(diameter) and diameter > 0):
@@ -464,7 +464,7 @@ def pores_from_xct(pores, diameter, ScanLength=None, SizeModel='spliced', Thresh
         clu, cfit = _fit_locations(x[k], y[k], z[k], R)
     elif Clustering != 'none':
         raise ValueError("flpm:poresFromXCT:clustering: Clustering must be 'auto', 'none' or a fit.")
-    o = dict(SizeModel=SizeModel, Threshold=Threshold, CountCoV=CountCoV, Irregular=Irregular, Name=Name)
+    o = dict(SizeModel=SizeModel, Threshold=Threshold, CountCoV=CountCoV, Irregular=Irregular, Solidity=Solidity, Name=Name)
     if split:
         inR = depth < hR
         pop = [_zone_population(D, inR, (0, hR), 'ring', o, clu, cfit),
@@ -501,7 +501,10 @@ def _zone_population(D, inn, bounds, zone, o, clu, cfit):
         cv = _count_scatter(D['z'][ex], D['z0'], D['Ls'])
     name = o['Name'] if not zone else '%s (%s)' % (o['Name'], zone)
     kc = constants()
-    kf = kc['Kirregular'] if o['Irregular'] else 1.0
+    Solidity = o.get('Solidity')
+    if Solidity is not None and not (np.isscalar(Solidity) and 0 < Solidity <= 1):
+        raise ValueError('flpm:poresFromXCT:Solidity: Solidity must be one value in (0, 1].')
+    kf = irregular_factor(Solidity) if o['Irregular'] else 1.0
     args = dict(sizeArgs, Depth=_depth_descriptor(D['depth'][ex], bounds), DepthBounds=bounds,
                 CountPerArea=perArea, CountModel='poisson', CountCoV=cv, Name=name, KFactor=kf)
     if clu is not None:

@@ -5,7 +5,8 @@ PBF-LB parts from XCT pores and surface roughness) so that runs go to the cloud
 instead of a desktop MATLAB session. Same model, same defaults, same names in
 snake_case. MATLAB remains the reference; it is needed only for figures.
 
-Ported from the consolidated branch at commit `2793a15` (model state `d0c89f1`).
+Ported from the consolidated branch at commit `2793a15` (model state `d0c89f1`);
+model changes up to `b5a6bc1` mirrored (see below).
 
 ## Layout (grouped by the two papers)
 
@@ -112,6 +113,18 @@ distribution (144 bars), so a small difference in the pore population cannot
 be excluded; the spliced-fit cancellation above is the candidate (MATLAB's
 fit for these sizes has not been printed). The scanned bar (deterministic)
 is identical: 140.26 MPa amplitude.
+
+## MATLAB changes mirrored after the port
+
+- `b5a6bc1` (approved by Thorsten, Paper 1a): `pair_interaction` step 6, no
+  shielding credit (g floored at 1) unless the long axes are within 20 deg (or
+  either outline within 1.1:1 of a circle) and the smaller projection lies
+  wholly inside the larger; `mechanics.irregular_factor(S) = 1.05 + (1 - S)`,
+  `Kirregular` 1.10 -> 1.25 when the solidity is unknown, `pores_from_xct(...,
+  Solidity=)`. Checked against Octave running `b5a6bc1`: 300 random pairs agree
+  to 3e-13 (121 floored); the 18 stored strength cases agree to 1e-7 (only
+  `AN_stacked` moved, 413.3 -> 393.3 MPa, because its offset projection is not
+  wholly inside the other).
 
 ## Changes against MATLAB (refactor, separate commit)
 

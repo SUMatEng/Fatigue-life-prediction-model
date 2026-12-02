@@ -16,7 +16,21 @@ _REALMIN = np.finfo(float).tiny
 def constants():
     """constants.m"""
     return dict(Yinternal=0.5, Ysurface=0.65, proximity=0.8,
-                rpFactor=1.0 / (6.0 * np.pi), Kirregular=1.10)
+                rpFactor=1.0 / (6.0 * np.pi), Kirregular=1.25)
+
+
+def irregular_factor(solidity=None):
+    """irregularFactor.m: factor on K of an irregular (lack-of-fusion) void,
+    1.05 + (1 - S) with S the solidity of the projected outline (projected area
+    over convex-hull area, normal to the load); 1.25 (constants Kirregular) when
+    S is None or NaN. FE of 47 synthetic voids, S = 0.79-0.99 (Paper 1a, 2 Dec 2026)."""
+    k = constants()
+    S = np.nan if solidity is None else solidity
+    S = np.asarray(S, float)
+    if np.any((S <= 0) | (S > 1)):
+        raise ValueError('flpm:irregular:solidity: Solidity must lie in (0, 1].')
+    f = np.where(np.isnan(S), k['Kirregular'], 1.05 + (1 - S))
+    return float(f) if f.ndim == 0 else f
 
 
 def newman_u(R, alpha, smax_sigma0=None):
@@ -272,12 +286,24 @@ def _outline(E):
     return np.column_stack([E['s'] + x * ct - y * st, E['z'] + x * st + y * ct])
 
 
-def _inside(P, E):
+def _inside(P, E, lim=1.0):
     x = P[:, 0] - E['s']; y = P[:, 1] - E['z']
     ct, st = np.cos(E['tilt']), np.sin(E['tilt'])
     u = x * ct + y * st
     v = -x * st + y * ct
-    return (u / E['c']) ** 2 + (v / E['b']) ** 2 < 1
+    return (u / E['c']) ** 2 + (v / E['b']) ** 2 < lim
+
+
+def _can_shield(E1, E2):
+    """Step 6 of pairInteraction.m: shielding needs parallel long axes (within
+    20 deg, or either outline within 1.1:1 of a circle) and the smaller
+    projection wholly inside the larger."""
+    round1 = E1['c'] <= 1.1 * E1['b']; round2 = E2['c'] <= 1.1 * E2['b']
+    dt = abs(np.mod(E1['tilt'] - E2['tilt'] + np.pi / 2, np.pi) - np.pi / 2)
+    if not (round1 or round2 or dt <= 20 * np.pi / 180 + 1e-12):
+        return False
+    Es, El = (E1, E2) if E1['b'] * E1['c'] <= E2['b'] * E2['c'] else (E2, E1)
+    return bool(np.all(_inside(_outline(Es), El, 1 + 1e-9)))
 
 
 def _pair_geometry(E1, E2, H):
@@ -330,7 +356,10 @@ def pair_interaction(E1, E2, H):
     E1, E2: dicts with s, z, b, c, tilt. Returns g1, g2, gap, rho1, rho2."""
     rho1, rho2, dd, gap = _pair_geometry(E1, E2, H)
     g1, g2 = _pair_solve([rho1], [rho2], [dd], [gap], [H])
-    return float(g1[0]), float(g2[0]), gap, rho1, rho2
+    g1, g2 = float(g1[0]), float(g2[0])
+    if (g1 < 1 or g2 < 1) and not _can_shield(E1, E2):
+        g1, g2 = max(g1, 1.0), max(g2, 1.0)
+    return g1, g2, gap, rho1, rho2
 
 
 # ---- interaction factor (interactionFactor.m) -----------------------------
@@ -372,13 +401,18 @@ def _pair_terms(S, b, c, h, rough):
     bb[rough] = h[rough]; cc[rough] = h[rough]
     ii = np.zeros(2 * m, dtype=int); amp = np.zeros(2 * m); dirn = np.zeros(2 * m); x = np.zeros(2 * m)
     R1 = np.zeros(m); R2 = np.zeros(m); DD = np.zeros(m); GP = np.zeros(m); HH = np.zeros(m)
+    Es = []
     for q in range(m):
         i = I[q]; j = J[q]
         Ei = dict(s=s[i], z=z[i], b=bb[i], c=cc[i], tilt=tilt[i])
         Ej = dict(s=s[j], z=z[j], b=bb[j], c=cc[j], tilt=tilt[j])
+        Es.append((Ei, Ej))
         HH[q] = abs(y[i] - y[j])
         R1[q], R2[q], DD[q], GP[q] = _pair_geometry(Ei, Ej, HH[q])
     G1, G2 = _pair_solve(R1, R2, DD, GP, HH)
+    for q in np.nonzero((G1 < 1) | (G2 < 1))[0]:          # step 6: shielding only if allowed
+        if not _can_shield(*Es[q]):
+            G1[q] = max(G1[q], 1.0); G2[q] = max(G2[q], 1.0)
     e = np.hypot(np.maximum(GP, 0), HH)
     t0 = np.arctan2(z[J] - z[I], s[J] - s[I])
     ii[0::2] = I; amp[0::2] = G1 - 1; dirn[0::2] = t0; x[0::2] = e / R1

@@ -1,5 +1,5 @@
 {
- "source": "MATLAB +flpm at d0c89f1 run in GNU Octave 8.4 (synthetic defects only)",
+ "source": "MATLAB +flpm at b5a6bc1 (d0c89f1 plus no shielding across crossed axes and the solidity K factor) run in GNU Octave 8.4 (synthetic defects only)",
  "strength": {
   "Ti64-AB_internal": {
    "stress": 288.919577028,
@@ -62,10 +62,10 @@
    "onset": 370.174279038
   },
   "AN_stacked": {
-   "stress": 413.301619065,
+   "stress": 393.313002443,
    "status": "Kc",
    "killer": 1,
-   "onset": 413.301619065
+   "onset": 393.313002443
   },
   "AN_aspect_tilt": {
    "stress": 377.289739549,

@@ -293,7 +293,7 @@ def test_measured_length_is_used():
 
 def test_k_factor_in_populations(ti64ab):
     k = flpm.mechanics.constants()
-    assert k['Kirregular'] == 1.10
+    assert k['Kirregular'] == 1.25
     args = dict(Size=flpm.makedist('Lognormal', mu=np.log(0.05), sigma=0.25),
                 Depth=flpm.makedist('Uniform', lower=0.2, upper=3), Count=20)
     p0 = flpm.defect_population('volumetric', **args)
@@ -302,7 +302,7 @@ def test_k_factor_in_populations(ti64ab):
     s0 = flpm.sample_population(p0, simulation=1, SurfaceLength=20)
     s1 = flpm.sample_population(p1, simulation=1, SurfaceLength=20)
     assert 'kfactor' not in s0
-    np.testing.assert_array_equal(s1['kfactor'], 1.10 * np.ones(s1['size'].size))
+    np.testing.assert_array_equal(s1['kfactor'], 1.25 * np.ones(s1['size'].size))
 
 
 def test_irregular_pores_from_xct():
@@ -315,5 +315,16 @@ def test_irregular_pores_from_xct():
     p0 = flpm.pores_from_xct(T, 7, ScanLength=5, Threshold=0.03)
     p1 = flpm.pores_from_xct(T, 7, ScanLength=5, Threshold=0.03, Irregular=True)
     assert p0['kFactor'] == 1 and 'kfactor' not in p0['measured']
-    assert p1['kFactor'] == 1.10
-    np.testing.assert_array_equal(p1['measured']['kfactor'], 1.10 * np.ones(p1['measured']['size'].size))
+    assert p1['kFactor'] == 1.25
+    np.testing.assert_array_equal(p1['measured']['kfactor'], 1.25 * np.ones(p1['measured']['size'].size))
+    p2 = flpm.pores_from_xct(T, 7, ScanLength=5, Threshold=0.03, Irregular=True, Solidity=0.85)
+    assert abs(p2['kFactor'] - 1.20) < 1e-12
+
+
+def test_irregular_factor_follows_solidity():
+    # FE of 47 voids (Paper 1a): K excess about 1.05 + (1 - S)
+    f = flpm.mechanics.irregular_factor([1, 0.95, 0.9, 0.8, np.nan])
+    np.testing.assert_allclose(f, [1.05, 1.10, 1.15, 1.25, 1.25], atol=1e-12)
+    assert flpm.mechanics.irregular_factor() == 1.25
+    with pytest.raises(ValueError, match='solidity'):
+        flpm.mechanics.irregular_factor(1.2)

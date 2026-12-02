@@ -1,16 +1,18 @@
-"""Equivalence with the MATLAB code: strengths and lives from +flpm (commit d0c89f1)
+"""Equivalence with the MATLAB code: strengths and lives from +flpm (commit b5a6bc1)
 run unchanged in GNU Octave 8.4, for synthetic defect sets covering every branch of
 the model (materials, surface and near-surface pores, pairs, stacked pores, aspect and
 tilt, K factor, valleys with shielding release, a round bar, El Haddad length, R = -1).
-The reference numbers are in tests/reference/octave_d0c89f1.json."""
+The reference numbers are in tests/reference/octave_b5a6bc1.json."""
 import json
 import os
 import numpy as np
 import pytest
 import flpm
 
-REF = json.load(open(os.path.join(os.path.dirname(__file__), 'reference', 'octave_d0c89f1.json')))
+REF = json.load(open(os.path.join(os.path.dirname(__file__), 'reference', 'octave_b5a6bc1.json')))
 RTOL = 1e-7
+# two equal coplanar pores: both reach Kc together, the killer is decided by round-off
+TIES = {'AN_pair_gap05': (1, 2)}
 
 
 def _cases():
@@ -46,7 +48,7 @@ def test_strength_equals_matlab(tag):
     m = flpm.material(name[0], lRcurve=name[1]) if isinstance(name, tuple) else flpm.material(name)
     r = flpm.fatigue_strength(d, m, flpm.options(**o))
     e = REF['strength'][tag]
-    assert r['status'] == e['status'] and r['killer'] == e['killer']
+    assert r['status'] == e['status'] and r['killer'] in TIES.get(tag, (e['killer'],))
     np.testing.assert_allclose(r['onset'], e['onset'], rtol=RTOL)
     np.testing.assert_allclose(r['stress'], e['stress'], rtol=RTOL)
 
