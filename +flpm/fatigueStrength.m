@@ -89,7 +89,8 @@ end
 
 function s = growthOnset(defects, mat, opts)
 % Smallest stress range at which a crack passes the growth check
-% dK >= dKth,eff on the first increment, after the initial coalescence.
+% U0 dK >= dKth,eff on the first increment, after the initial coalescence
+% (U0 = 1 for R >= 0, 1/(1 - R) for R < 0: the tensile part of the cycle).
 S = flpm.internal.prepareState(defects);
 D = Inf; fld = [];
 if isfield(opts, 'Body') && ~isempty(opts.Body)
@@ -104,6 +105,12 @@ Y = Y .* flpm.internal.interactionFactor(S);
 [~, dKe] = flpm.internal.growthParameters(S, mat);
 f = flpm.internal.localStress(S, fld);
 s = min(dKe ./ (f .* Y .* sqrt(pi * A))) * (1 + 1e-9);
+% only the tensile part of the cycle opens a crack without a wake (R < 0).
+% With residual stress the local load ratio differs per defect and the
+% full range is kept as the lower end of the bracket.
+if ~isfield(opts, 'ResidualStress') || isempty(opts.ResidualStress)
+    s = s * max(1, 1 - opts.LoadRatio);
+end
 if ~isfinite(s)
     error('flpm:fatigueStrength:noStress', 'No defect lies in a tensile part of the stress field.');
 end
