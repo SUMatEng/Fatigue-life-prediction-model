@@ -84,7 +84,7 @@ classdef FlpmFlatDiskTest < matlab.unittest.TestCase
             % single-defect limit (Octave reference, 3 Dec 2026): the
             % change is small for pores of the size found in scans and
             % large for big round pores
-            mat = flpm.material('AlSi10Mg-AB');
+            mat = flpm.material('AlSi10Mg-AB', 'dKth_lc', 1.26);   % Octave reference values computed with the earlier 1.26
             s = @(a, varargin) flpm.fatigueStrength(flpm.defectSet(a, 3, 0, varargin{:}), mat).stress;
             tc.verifyEqual(s(0.18008), 93.576512, 'RelTol', 1e-6);
             tc.verifyEqual(s(0.18008, 'Kt', Inf), 93.576512, 'RelTol', 1e-6);

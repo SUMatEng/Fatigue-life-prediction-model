@@ -273,7 +273,7 @@ def test_k_factor_scales_the_strength(ti64ab):
 def test_load_ratio_follows_closure():
     # R < 0: only the tensile part of the cycle opens a crack without a wake,
     # and dKth,lc scales with Newman's closure ratio. R = 0.1 is the reference.
-    mat = flpm.material('AlSi10Mg-AB')
+    mat = flpm.material('AlSi10Mg-AB', dKth_lc=1.26)   # reference values computed before dKth_lc 2.2 (3 Dec 2026)
     d = flpm.defect_set(0.5, 3, 0)
     s01 = flpm.fatigue_strength(d, mat, flpm.options(LoadRatio=0.1))
     sm1 = flpm.fatigue_strength(d, mat, flpm.options(LoadRatio=-1))
@@ -283,7 +283,7 @@ def test_load_ratio_follows_closure():
     u = I.newman_u(0.1, mat['alpha']) / I.newman_u(-1, mat['alpha'])
     close(sm1['stress'] / s01['stress'], u, rtol=0.03)
     close([s01['onset'], sm1['onset'], s01['stress'], sm1['stress']], [51.965136, 103.930273, 58.298, 114.567], rtol=1e-5)
-    m2 = flpm.material('AlSi10Mg-AB', Rref=-1)
+    m2 = flpm.material('AlSi10Mg-AB', Rref=-1, dKth_lc=1.26)
     assert flpm.fatigue_strength(d, m2, flpm.options(LoadRatio=-1))['stress'] <= sm1['stress'] + 0.1
     mat = flpm.material('Ti64-AN')
     d = flpm.defect_set(0.1, 3, 0)
@@ -300,7 +300,7 @@ def test_smooth_blunt_void():
     assert M.blunt_factor(0.01, np.inf) == 1
     g = M.blunt_factor([1e-4, 4e-4], 2.18)
     assert abs(g[1] / g[0] - 2) < 2e-3
-    mat = flpm.material('AlSi10Mg-AB')
+    mat = flpm.material('AlSi10Mg-AB', dKth_lc=1.26)   # Octave reference values computed with the earlier 1.26
     s = lambda a, **kw: flpm.fatigue_strength(flpm.defect_set(a, 3, 0, **kw), mat)['stress']
     for got, ref in [(s(0.18008), 93.576512), (s(0.18008, Kt=np.inf), 93.576512), (s(0.18008, Kt=2.18), 96.232828),
                      (s(0.8, Kt=2.18), 59.177016), (s(0.8, Kt=1.6), 74.681059)]:
