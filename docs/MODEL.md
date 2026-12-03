@@ -205,6 +205,60 @@ real cavity and as a flat crack of the same outline. Shapes are synthetic
 
 Not covered: plasticity, closure, non-planar cracks from tilted pores.
 
+## Smooth blunt voids (FE, decision of 3 Dec 2026)
+
+The √area rule treats every void as a crack. A smooth void (gas pore,
+smooth pit) is a notch: the crack that starts at it is first a short
+crack in the notch field, with a lower K than the rule. FE of 32 smooth
+voids, internal and surface pits (412 growth states, 3.3 % scatter;
+starter cracks down to 0.03 r within 3 %), collapses onto
+
+```
+K / K_rule = [1 + (e*/e)^p]^(−1/(2p)),   e* = 0.385 / Kt²,   p = 1.735
+```
+
+* e is the relative growth of √area out of the void, √area/√area0 − 1,
+  counted from the intrinsic crack length a0e = (1/π)(ΔKth,eff /
+  (0.65 Δσe))² over the equivalent radius (about 23 µm for Ti64-AN and
+  24 µm for AlSi10Mg-AB). Without it a blunt void has no finite onset.
+* Kt is the peak stress of the uncracked void over the applied stress.
+  From geometry, `flpm.internal.bluntKt(q)`: Kt = 1 + 1.18/q^0.965 with
+  q = height along the load / mean diameter normal to the load (1 for a
+  sphere, Kt 2.18; fit to the FE ellipsoids, 12 % rms).
+* The limits are the short crack at a notch (K ∝ Kt √depth; the constant
+  from that solution would be 0.354) and the √area rule (factor 1). Flat
+  voids recover the rule; there are no classes and no switch.
+
+Use: `flpm.defectSet(..., 'Kt', Kt)` per defect,
+`flpm.defectPopulation(..., 'Kt', Kt)` per population,
+`flpm.poresFromXCT(..., 'HeightRatio', q)` for a scan (one value, e.g. the
+median bounding-box ratio). The default is Kt = ∞: no correction.
+
+Effect on the limit of a single internal pore, against the rule
+(`flpm.fatigueStrength`, before the blend with the defect-free strength):
+
+| Pore | √area | Ti64-AN | AlSi10Mg-AB |
+|---|---|---|---|
+| Sphere (Kt 2.18) | 180 µm | +1 % | +3 % |
+| Sphere | 800 µm | +5 % | +26 % |
+| Height 2 × width (Kt 1.6) | 180 µm | +4 % | +8 % |
+| Height 2 × width | 800 µm | +29 % | +60 % |
+
+Limits.
+* Not fitted to irregular voids or roughness valleys: valleys always keep
+  their own rule, and `poresFromXCT` ignores `HeightRatio` with
+  `Irregular`. If a defect is given both a `KFactor` and a `Kt`, both
+  apply.
+* The size of the effect for large pores depends on the intrinsic length:
+  halving or doubling it changes the sphere at 800 µm in AlSi10Mg-AB from
+  +26 % to +61 % or +9 %; up to about 110 µm the change stays at 3 % or
+  less.
+* A linked crack is crack-like (Kt = ∞ after link-up).
+* The fast method (arrest map of `flpm.weakestLink`) keeps the √area
+  rule, which is conservative; the factor acts in the `'full'` method and
+  on a scanned bar.
+* One height ratio per population, not per pore.
+
 ## Flaw interaction (interaction factor, link-up on contact, two checks)
 
 Each defect is the ellipse of its projection on the plane normal to the

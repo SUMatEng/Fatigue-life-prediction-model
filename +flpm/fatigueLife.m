@@ -69,6 +69,7 @@ if ~(isscalar(stressRange) && isfinite(stressRange) && stressRange > 0)
 end
 
 S = flpm.internal.prepareState(defects);
+S = flpm.internal.bluntStart(S, mat);
 c = constants(mat, opts);
 s = stressRange;
 

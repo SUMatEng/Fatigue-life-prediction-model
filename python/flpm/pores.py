@@ -4,7 +4,7 @@ from scipy import stats, special, optimize
 from scipy.spatial import cKDTree
 from .distributions import PiecewiseLinear, Exponential, Kernel, prctile, silverman_bandwidth
 from .populations import defect_population, clustering
-from .mechanics import constants, irregular_factor
+from .mechanics import constants, irregular_factor, blunt_kt
 from .body import body
 
 
@@ -428,7 +428,8 @@ def _descriptor(v):
 
 
 def pores_from_xct(pores, diameter, ScanLength=None, SizeModel='spliced', Threshold=None, Zones='auto',
-                   RingDepth=None, Clustering='auto', CountCoV='auto', Irregular=False, Solidity=None, Name='pores'):
+                   RingDepth=None, Clustering='auto', CountCoV='auto', Irregular=False, Solidity=None, Name='pores',
+                   HeightRatio=None):
     if SizeModel not in ('spliced', 'exponential'):
         raise ValueError('SizeModel must be spliced or exponential')
     if not (np.isscalar(diameter) and np.isfinite(diameter) and diameter > 0):
@@ -464,7 +465,8 @@ def pores_from_xct(pores, diameter, ScanLength=None, SizeModel='spliced', Thresh
         clu, cfit = _fit_locations(x[k], y[k], z[k], R)
     elif Clustering != 'none':
         raise ValueError("flpm:poresFromXCT:clustering: Clustering must be 'auto', 'none' or a fit.")
-    o = dict(SizeModel=SizeModel, Threshold=Threshold, CountCoV=CountCoV, Irregular=Irregular, Solidity=Solidity, Name=Name)
+    o = dict(SizeModel=SizeModel, Threshold=Threshold, CountCoV=CountCoV, Irregular=Irregular, Solidity=Solidity, Name=Name,
+             HeightRatio=HeightRatio)
     if split:
         inR = depth < hR
         pop = [_zone_population(D, inR, (0, hR), 'ring', o, clu, cfit),
@@ -507,6 +509,9 @@ def _zone_population(D, inn, bounds, zone, o, clu, cfit):
     kf = irregular_factor(Solidity) if o['Irregular'] else 1.0
     args = dict(sizeArgs, Depth=_depth_descriptor(D['depth'][ex], bounds), DepthBounds=bounds,
                 CountPerArea=perArea, CountModel='poisson', CountCoV=cv, Name=name, KFactor=kf)
+    # smooth pores: blunt-void factor from the height ratio (not for irregular voids)
+    kt = np.inf if o['Irregular'] else blunt_kt(o.get('HeightRatio'))
+    args['Kt'] = kt
     if clu is not None:
         args['Clustering'] = clu
     if D['asp'] is not None:
@@ -525,5 +530,7 @@ def _zone_population(D, inn, bounds, zone, o, clu, cfit):
         extra['Tilt'] = D['tlt'][ex]
     if kf != 1:
         extra['KFactor'] = kf
+    if np.isfinite(kt):
+        extra['Kt'] = kt
     pop['measured'] = B['fromCartesian'](D['x'][ex], D['y'][ex], D['z'][ex] - D['z0'], D['a'][ex], **extra)
     return pop

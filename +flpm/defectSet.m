@@ -20,6 +20,10 @@ function set = defectSet(sizeMm, depthMm, positionMm, varargin)
 %               and release length, mm
 %     'KFactor' factor on K of each defect (irregular voids:
 %               flpm.internal.irregularFactor, 1.05 + (1 - solidity))
+%     'Kt'      peak stress of each void over the remote stress, for smooth
+%               blunt voids (gas pores): flpm.internal.bluntKt(height
+%               along the load / mean in-plane diameter). Default Inf:
+%               crack-like, the sqrt(area) rule without correction
 %   NaN entries (padding of variable-length rows) are removed.
 ip = inputParser;
 ip.addParameter('Population', []);
@@ -29,6 +33,7 @@ ip.addParameter('Tilt', []);
 ip.addParameter('Shielding', []);
 ip.addParameter('Release', []);
 ip.addParameter('KFactor', []);
+ip.addParameter('Kt', []);
 ip.parse(varargin{:});
 n = numel(sizeMm);
 v = {sizeMm(:), depthMm(:) .* ones(n, 1), positionMm(:) .* ones(n, 1)};
@@ -58,6 +63,10 @@ if ~isempty(ip.Results.Shielding)
     q = Inf(n, 1);
     if ~isempty(ip.Results.Release), q = ip.Results.Release(:) .* ones(n, 1); end
     set.release = q(keep);
+end
+if ~isempty(ip.Results.Kt)
+    q = ip.Results.Kt(:) .* ones(n, 1);
+    set.kt = q(keep);
 end
 if ~isempty(ip.Results.KFactor)
     q = ip.Results.KFactor(:) .* ones(n, 1);

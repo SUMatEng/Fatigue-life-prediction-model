@@ -3,7 +3,9 @@ validation/compareHills2023.m).
 
 Hills, Malcolm, Dhansay & Becker, Int. J. Fatigue 175 (2023) 107774: EOS M280
 Ti-6Al-4V, 920 C / 2 h, etched 0, 5, 15 and 90 min, axial, R = 0.1, run-out
-5e6. Fatigue limits (amplitude) about 130, 150, 170 and 190 MPa.
+5e6. Fatigue limits (amplitude) refitted from Table 3 of the paper: 128, 150,
+162 and 191 MPa (90 % bounds 118-134, 137-161, 150-172, 180-200); the rounded
+values quoted before were 130, 150, 170 and 190.
 
 The data are not in the repository. data_folder must hold
   Collated_Porosity_Database/XCT_Pore_Data_rebuilt.csv   (bars S1-S3)
@@ -48,7 +50,7 @@ def compare_hills(data_folder, profile_folder, NumBars=40, Seed=1, GaugeLength=1
     P, D = hills_pores(data_folder)
     cond = ['0 min', '5 min', '15 min', '90 min (pores only)']
     tag = ['0min', '5min', '15min', '']
-    measured = [130, 150, 170, 190]
+    measured = [128, 150, 162, 191]
     out = []
     for k in conditions:
         surf = None

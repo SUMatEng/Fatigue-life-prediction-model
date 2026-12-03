@@ -132,10 +132,12 @@ for j = 1:numel(pops)
     end
     kf = 1;
     if isfield(p, 'kFactor') && ~isempty(p.kFactor), kf = p.kFactor; end
-    parts{j} = [sz, dep, pos, ax, repmat(j, n, 1), asp, tlt, shd, rel, repmat(kf, n, 1)];
+    kt = Inf;
+    if isfield(p, 'kt') && ~isempty(p.kt), kt = p.kt; end
+    parts{j} = [sz, dep, pos, ax, repmat(j, n, 1), asp, tlt, shd, rel, repmat(kf, n, 1), repmat(kt, n, 1)];
 end
 M = vertcat(parts{:});
-if isempty(M), M = zeros(0, 10); end
+if isempty(M), M = zeros(0, 11); end
 set = struct('size', M(:,1), 'depth', M(:,2), 'position', M(:,3), ...
     'axial', M(:,4), 'population', M(:,5));
 if any(M(:,6) ~= 1)
@@ -144,6 +146,9 @@ if any(M(:,6) ~= 1)
 end
 if any(M(:,10) ~= 1)
     set.kfactor = M(:,10);         % irregular voids: factor on K
+end
+if any(isfinite(M(:,11)))
+    set.kt = M(:,11);              % smooth blunt voids: peak stress of the void
 end
 if any(~isnan(M(:,8)))
     set.shielding = M(:,8);        % NaN: not a roughness valley

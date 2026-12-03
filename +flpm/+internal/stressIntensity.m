@@ -98,6 +98,13 @@ if isfield(S, 'kf')
     Y = Y .* kf;
 end
 
+% Smooth blunt voids: a short crack in the notch field of the void has a
+% lower K than the sqrt(area) rule (flpm.internal.bluntFactor).
+if isfield(S, 'kt') && any(isfinite(S.kt))
+    e0 = 0; if isfield(S, 'e0'), e0 = S.e0; end
+    Y = Y .* flpm.internal.bluntFactor(max(S.a ./ S.a0 - 1, 0) + e0, S.kt);
+end
+
 fw = ones(size(A));
 if nargin > 1 && isfinite(D)
     x = min(max((z(sn) + h(sn)) / D, 1e-9), 0.9);

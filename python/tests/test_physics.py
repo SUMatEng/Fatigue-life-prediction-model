@@ -292,6 +292,28 @@ def test_load_ratio_follows_closure():
     assert 1.35 < b / a < 2 and abs(b / a - 1.6669) < 1e-3
 
 
+def test_smooth_blunt_void():
+    # K/K_rule = [1 + (es/e)^p]^(-1/(2p)), es = 0.385/Kt^2; Octave reference 3 Dec 2026
+    M = flpm.mechanics
+    assert np.allclose(M.blunt_kt([0.25, 0.5, 1, 2, np.nan]), [5.4965, 3.3034, 2.18, 1.6045, np.inf], atol=1e-4)
+    assert np.allclose(M.blunt_factor([0.01, 0.1, 0.5, 5], 2.18), [0.348698, 0.859081, 0.988071, 0.999775], atol=1e-6)
+    assert M.blunt_factor(0.01, np.inf) == 1
+    g = M.blunt_factor([1e-4, 4e-4], 2.18)
+    assert abs(g[1] / g[0] - 2) < 2e-3
+    mat = flpm.material('AlSi10Mg-AB')
+    s = lambda a, **kw: flpm.fatigue_strength(flpm.defect_set(a, 3, 0, **kw), mat)['stress']
+    for got, ref in [(s(0.18008), 93.576512), (s(0.18008, Kt=np.inf), 93.576512), (s(0.18008, Kt=2.18), 96.232828),
+                     (s(0.8, Kt=2.18), 59.177016), (s(0.8, Kt=1.6), 74.681059)]:
+        assert abs(got / ref - 1) < 1e-6
+    mat = flpm.material('Ti64-AN'); a = 0.1; r = a / np.sqrt(np.pi)
+    assert abs(flpm.fatigue_strength(flpm.defect_set(a, 0, 0, Kt=2.18), mat)['stress'] / 343.286179 - 1) < 1e-6
+    assert abs(flpm.fatigue_strength(flpm.defect_set([a, a], 3, [0, 2.2 * r], Kt=2.18), mat)['stress'] / 293.256011 - 1) < 1e-6
+    S = flpm.prepare_state(flpm.defect_set([0.1, 0.1], [3, 0.01], [0, 5], Kt=2.18, Shielding=[np.nan, 1]))
+    assert S['kt'][0] == 2.18 and np.isinf(S['kt'][1])
+    with pytest.raises(ValueError):
+        flpm.prepare_state(flpm.defect_set(0.1, 3, 0, Kt=0.5))
+
+
 def test_irregular_factor_decays_with_growth():
     # f(e) = 1 + (f - 1)(1 - e/L), L = max(0.3, 2 (f - 1.05)), e = relative
     # growth of sqrt(area); 1 beyond L

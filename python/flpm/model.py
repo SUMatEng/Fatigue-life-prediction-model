@@ -23,7 +23,7 @@ def _col(v, n):
 
 
 def defect_set(size, depth, position, Axial=None, Aspect=None, Tilt=None, Shielding=None,
-               Release=None, KFactor=None, Population=None):
+               Release=None, KFactor=None, Population=None, Kt=None):
     size = np.atleast_1d(np.asarray(size, dtype=float)).ravel()
     n = size.size
     v = [size, _col(depth, n), _col(position, n)]
@@ -43,6 +43,8 @@ def defect_set(size, depth, position, Axial=None, Aspect=None, Tilt=None, Shield
         out['release'] = rel[keep]
     if KFactor is not None:
         out['kfactor'] = _col(KFactor, n)[keep]
+    if Kt is not None:
+        out['kt'] = _col(Kt, n)[keep]
     if Population is not None:
         out['population'] = _col(Population, n)[keep]
     return out
@@ -95,6 +97,15 @@ def prepare_state(defects):
         if np.any(~np.isfinite(kf)) or np.any(kf <= 0):
             raise ValueError('flpm:defects:kfactor: K factors must be positive and finite.')
         S['kf'] = kf
+    S['kt'] = np.full(n, np.inf)             # peak stress of a smooth blunt void; inf = crack-like
+    kt = defects.get('kt')
+    if kt is not None and np.size(kt) > 0:
+        kt = _col(kt, n)
+        if np.any(np.isnan(kt)) or np.any(kt < 1):
+            raise ValueError('flpm:defects:kt: Kt of a void must be >= 1 (inf = crack-like).')
+        S['kt'] = kt.copy()
+    S['kt'][~np.isnan(S['F0'])] = np.inf     # roughness valleys keep their own rule
+    S['e0'] = np.zeros(n)
     S['sub0'] = S['z'] > I.shape(S)[2]      # starts below the surface (ligament intact)
     S['d0'] = S['a0'] / np.sqrt(np.pi * S['ar0'])
     S['env'] = np.zeros(n)
@@ -216,6 +227,7 @@ def fatigue_life(stress_range, defects, mat, opts=None):
     if not (np.isscalar(s) and np.isfinite(s) and s > 0):
         raise ValueError('flpm:fatigueLife:stress: Stress range must be a positive scalar.')
     S = prepare_state(defects)
+    S = I.blunt_start(S, mat)
     c = _life_constants(mat, opts)
 
     def field(S_):
@@ -303,6 +315,7 @@ def fatigue_life(stress_range, defects, mat, opts=None):
 # ---- fatigueStrength.m -----------------------------------------------------------
 def _growth_onset(defects, mat, opts):
     S = prepare_state(defects)
+    S = I.blunt_start(S, mat)
     D = np.inf; fld = None
     Bd = opts.get('Body')
     if Bd:

@@ -13,6 +13,9 @@ function S = prepareState(defects)
 %                 flpm.internal.irregularFactor; default 1). It is the
 %                 value at the void; it decays to 1 with crack growth
 %                 (flpm.internal.stressIntensity)
+%       kt        peak stress of each void over the remote stress, for
+%                 smooth blunt voids (flpm.internal.bluntKt; default Inf:
+%                 crack-like, no correction)
 n = numel(defects.size);
 req = {'size', 'depth', 'position'};
 for k = 1:numel(req)
@@ -69,6 +72,16 @@ if isfield(defects, 'kfactor') && ~isempty(defects.kfactor)
     end
     S.kf = kf;
 end
+S.kt = Inf(n, 1);                  % peak stress of a smooth blunt void; Inf = crack-like
+if isfield(defects, 'kt') && ~isempty(defects.kt)
+    kt = defects.kt(:) .* ones(n, 1);
+    if any(isnan(kt)) || any(kt < 1)
+        error('flpm:defects:kt', 'Kt of a void must be >= 1 (Inf = crack-like).');
+    end
+    S.kt = kt;
+end
+S.kt(~isnan(S.F0)) = Inf;          % roughness valleys keep their own rule
+S.e0 = zeros(n, 1);                % intrinsic crack length / radius (flpm.internal.bluntStart)
 [~, ~, h0] = flpm.internal.shape(S);
 S.sub0 = S.z > h0;                 % starts below the surface (ligament intact)
 S.d0 = S.a0 ./ sqrt(pi * S.ar0);   % initial depth of a valley (its short semi-axis)
