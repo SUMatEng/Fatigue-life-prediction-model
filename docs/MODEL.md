@@ -94,8 +94,8 @@ F     = U0^m − (U0^m − U^m)(1 − e^(−√(Δa/l)))
 ### R-curve length (decision of 2 Dec 2026)
 
 The default build-up length l is the difference of the El Haddad lengths
-of ΔKth,lc and ΔKth,eff (`lRcurve = []`; 12 µm for AlSi10Mg-AB, 15 µm for
-Ti64-AB and 76.5 µm for Ti64-AN). On the blind Hills 2023 check no single
+of ΔKth,lc and ΔKth,eff (`lRcurve = []`; 86 µm for AlSi10Mg-AB since ΔKth,lc 2.2 (12 µm with the
+earlier 1.26), 15 µm for Ti64-AB and 76.5 µm for Ti64-AN). On the blind Hills 2023 check no single
 length reproduces all four surface conditions: the El Haddad length
 reproduces the as-built and the 90 min (pore-governed) limits and is
 12–14 % low at 5 and 15 min, a gap attributed to the surface input; a
@@ -916,3 +916,23 @@ simulation represents (πD for a round bar). It sets the defect count of
 surface. It is a sample size, not a geometry input to K. `AxialLength`
 (mm) spreads defects along the load axis (3D sampling). `CountPerArea`
 populations take CountPerArea × SurfaceLength × AxialLength defects.
+
+
+## AlSi10Mg long-crack threshold (3 Dec 2026)
+
+ΔKth,lc of AlSi10Mg-AB raised from 1.26 to 2.2 MPa√m at R = 0.1 (approved by
+Thorsten, 3 Dec 2026). Basis: specimen-by-specimen predictions of 31 near-limit
+literature KT points (Romano et al., Eng. Fract. Mech. 187 (2018) 165, 22 points;
+Beretta & Romano, Int. J. Fatigue 94 (2017) 178, compiled AlSi10Mg rows, 9 points).
+With 1.26 the tool limit was 0.67 of the failure stress (median, scatter ×1.26, no
+point unconservative); a right shift of the KT curve by ×3.05 in √area/a0 fitted the
+data, equivalent to ΔKth,lc × 1.75. With 2.2 (tool otherwise at df3b58d) the median is
+0.88, scatter ×1.21, 61 % within ±20 %, 16 % unconservative. 2.2 at R = 0.1 is about
+4.4 as a full range at R = −1 in the tool's closure convention, close to Romano's
+measured 3.8–4.1 at R = −1 (whether that is the full range was not checked); a median
+of 1.0 would need 3.2, above that measurement. The El Haddad build-up length grows
+with ΔKth,lc (12 → 86 µm). ΔKth,eff, defect-free strength and growth constants are
+unchanged. Ti-6Al-4V needs no change: the sets with documented effective sizes
+(Ley 2026, Hu 2020, Pessard 2021) need a shift of ×1.0–1.2. Work files (literature
+data, not in the repository): project folder
+2_Paper2_geometry_functions_KT/Literature_specimen_predictions/.

@@ -62,6 +62,8 @@ def test_strength_equals_matlab(tag):
         m = flpm.material(name[0], lRcurve=name[1], **(dict(Rref=name[2]) if len(name) > 2 else {}))
     else:
         m = flpm.material(name)
+    if m['name'] == 'AlSi10Mg-AB':
+        m = dict(m, dKth_lc=1.26)   # the Octave reference predates dKth_lc 2.2 (3 Dec 2026); the engine is what is compared
     r = flpm.fatigue_strength(d, m, flpm.options(**o))
     e = REF['strength'][tag]
     assert r['status'] == e['status'] and r['killer'] in TIES.get(tag, (e['killer'],))

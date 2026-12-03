@@ -126,7 +126,7 @@ is identical: 140.26 MPa amplitude.
   `AN_stacked` moved, 413.3 -> 393.3 MPa, because its offset projection is not
   wholly inside the other).
 - `f81728a` (approved by Thorsten, 2 Dec 2026): (1) the default build-up length
-  is El Haddad (`lRcurve=None`; 12 / 15 / 76.5 um for Ti64-AB / AlSi10Mg-AB /
+  is El Haddad (`lRcurve=None`; 15 / 86 / 76.5 um for Ti64-AB / AlSi10Mg-AB (ΔKth,lc 2.2) /
   Ti64-AN), `'measured'` (0.45 / 0.15 mm) stays as a hand-set upper bracket;
   (2) the irregular factor decays linearly to 1 with growth of sqrt(area),
   over `max(KirregularDecay = 0.3, 2 (f - 1.05))` (`stress_intensity`; the

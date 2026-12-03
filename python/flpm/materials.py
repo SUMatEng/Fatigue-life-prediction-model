@@ -28,7 +28,7 @@ parameter that can be bracketed:
                                                 (the two published points allow 0.26-1.2 mm)
     lRcurve = 'el_haddad'   difference of the El Haddad lengths of dKth,lc and dKth,eff
                             (Y = 0.65); None means the same (MATLAB's []). This is
-                            the default: 12 / 15 / 76.5 um for Ti64-AB / AlSi10Mg-AB /
+                            the default: 15 / 86 / 76.5 um for Ti64-AB / AlSi10Mg-AB (ΔKth,lc 2.2) /
                             Ti64-AN
 
 `rcurve_lengths(mat)` lists the bracket, `with_rcurve(mat, l)` returns a copy.
@@ -60,7 +60,10 @@ def material(name, **overrides):
     elif key == 'ti64-an':
         mat = _base('Ti64-AN', 1.87e-11, 0.35, 2.94, 1.11, 5.6, 2.7, 487, 50.0, 900)
     elif key in ('alsi10mg-ab', 'alsi10mg', 'al-10si-mg'):
-        mat = _base('AlSi10Mg-AB', 12.7e-9, 0.48, 1.30, 3.53, 1.26, 1.03, 182, 37.4, 304)
+        # dKth_lc 2.2 at R 0.1 (was 1.26, Mater Des 2026 Table 2): fitted to the near-limit
+        # literature KT points of Romano et al. (2018) and the Beretta & Romano (2017)
+        # compilation, consistent with Romano's measured long-crack threshold (3 Dec 2026)
+        mat = _base('AlSi10Mg-AB', 12.7e-9, 0.48, 1.30, 3.53, 2.2, 1.03, 182, 37.4, 304)
     else:
         raise ValueError('flpm:material:unknown: Unknown material "%s".' % name)
     for k, v in overrides.items():

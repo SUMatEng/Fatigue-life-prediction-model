@@ -202,7 +202,7 @@ classdef FlpmPhysicsTest < matlab.unittest.TestCase
             % R < 0: only the tensile part of the cycle opens a crack
             % without a wake, and dKth,lc scales with Newman's closure
             % ratio. R = 0.1 is the reference and is unchanged.
-            mat = flpm.material('AlSi10Mg-AB');
+            mat = flpm.material('AlSi10Mg-AB', 'dKth_lc', 1.26);   % reference values computed before dKth_lc 2.2 (3 Dec 2026)
             d = flpm.defectSet(0.5, 3, 0);                 % large internal defect
             s01 = flpm.fatigueStrength(d, mat, flpm.options('LoadRatio', 0.1));
             sm1 = flpm.fatigueStrength(d, mat, flpm.options('LoadRatio', -1));
@@ -214,7 +214,7 @@ classdef FlpmPhysicsTest < matlab.unittest.TestCase
             % a threshold measured at R = -1 is not scaled at R = -1. The
             % limit is then not higher (here the check U dK >= dKth,eff
             % governs the arrest, so it is the same)
-            m2 = flpm.material('AlSi10Mg-AB', 'Rref', -1);
+            m2 = flpm.material('AlSi10Mg-AB', 'Rref', -1, 'dKth_lc', 1.26);
             r = flpm.fatigueStrength(d, m2, flpm.options('LoadRatio', -1));
             tc.verifyLessThanOrEqual(r.stress, sm1.stress + 0.1);
             % Ti64-AN (little change of closure with R): between the

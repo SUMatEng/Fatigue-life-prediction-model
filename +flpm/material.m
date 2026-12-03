@@ -59,7 +59,10 @@ switch lower(strrep(name, '_', '-'))
     case {'ti64-an'}
         mat = base('Ti64-AN', 1.87e-11, 0.35, 2.94, 1.11, 5.6, 2.7, 487, 50.0, 900, []);
     case {'alsi10mg-ab', 'alsi10mg', 'al-10si-mg'}
-        mat = base('AlSi10Mg-AB', 12.7e-9, 0.48, 1.30, 3.53, 1.26, 1.03, 182, 37.4, 304, []);
+        % dKth_lc 2.2 at R 0.1 (was 1.26, Mater Des 2026 Table 2): fitted to the near-limit
+        % literature KT points of Romano et al. (2018) and the Beretta & Romano (2017)
+        % compilation, consistent with Romano's measured long-crack threshold (3 Dec 2026)
+        mat = base('AlSi10Mg-AB', 12.7e-9, 0.48, 1.30, 3.53, 2.2, 1.03, 182, 37.4, 304, []);
     otherwise
         error('flpm:material:unknown', 'Unknown material "%s".', name);
 end
