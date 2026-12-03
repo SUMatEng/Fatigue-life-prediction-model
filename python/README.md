@@ -145,6 +145,12 @@ is identical: 140.26 MPa amplitude.
   when no residual stress is given. R = 0.1 without residual stress is
   unchanged. Checked against Octave running `0f93590`: 29 strength cases
   (`tests/reference/octave_0f93590.json`).
+- Smooth blunt voids (approved by Thorsten, 3 Dec 2026): `mechanics.blunt_kt(q)`,
+  `blunt_factor(e, Kt)`, `blunt_start(S, mat)`; `defect_set(..., Kt=)`,
+  `defect_population(..., Kt=)`, `pores_from_xct(..., HeightRatio=)`. Default
+  Kt = inf (no change). Ten single-defect, pit and pair cases agree with
+  Octave to 6 decimals (`tests/test_physics.py::test_smooth_blunt_void`). The
+  fast weakest-link method keeps the sqrt(area) rule (conservative).
 
 ## Changes against MATLAB (refactor, separate commit)
 

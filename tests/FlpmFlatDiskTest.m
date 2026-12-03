@@ -68,6 +68,38 @@ classdef FlpmFlatDiskTest < matlab.unittest.TestCase
             end
         end
 
+        function smoothBluntVoid(tc)
+            % A crack growing out of a smooth void starts in its notch
+            % field: K/K_rule = [1 + (es/e)^p]^(-1/(2p)), es = 0.385/Kt^2
+            % (FE of 32 smooth voids). Crack-like voids keep the rule.
+            tc.verifyEqual(flpm.internal.bluntKt([0.25 0.5 1 2]), ...
+                [5.4965 3.3034 2.18 1.6045], 'AbsTol', 1e-4);
+            tc.verifyTrue(isinf(flpm.internal.bluntKt(NaN)));
+            f = flpm.internal.bluntFactor([0.01 0.1 0.5 5], 2.18);
+            tc.verifyEqual(f, [0.348698 0.859081 0.988071 0.999775], 'AbsTol', 1e-6);
+            tc.verifyEqual(flpm.internal.bluntFactor(0.01, Inf), 1);
+            % short-crack limit: K proportional to sqrt(e)
+            g = flpm.internal.bluntFactor([1e-4 4e-4], 2.18);
+            tc.verifyEqual(g(2) / g(1), 2, 'RelTol', 1e-3);
+            % single-defect limit (Octave reference, 3 Dec 2026): the
+            % change is small for pores of the size found in scans and
+            % large for big round pores
+            mat = flpm.material('AlSi10Mg-AB');
+            s = @(a, varargin) flpm.fatigueStrength(flpm.defectSet(a, 3, 0, varargin{:}), mat).stress;
+            tc.verifyEqual(s(0.18008), 93.576512, 'RelTol', 1e-6);
+            tc.verifyEqual(s(0.18008, 'Kt', Inf), 93.576512, 'RelTol', 1e-6);
+            tc.verifyEqual(s(0.18008, 'Kt', 2.18), 96.232828, 'RelTol', 1e-6);
+            tc.verifyEqual(s(0.8, 'Kt', 2.18), 59.177016, 'RelTol', 1e-6);
+            tc.verifyEqual(s(0.8, 'Kt', 1.6), 74.681059, 'RelTol', 1e-6);
+            % a linked crack is crack-like; valleys keep their own rule
+            S = flpm.internal.prepareState(flpm.defectSet([0.1 0.1], [3 0.01], [0 5], ...
+                'Kt', 2.18, 'Shielding', [NaN 1]));
+            tc.verifyEqual(S.kt(1), 2.18);
+            tc.verifyTrue(isinf(S.kt(2)));
+            tc.verifyError(@() flpm.internal.prepareState(flpm.defectSet(0.1, 3, 0, 'Kt', 0.5)), ...
+                'flpm:defects:kt');
+        end
+
         function breakThroughRaisesY(tc)
             % a sub-surface pore that has grown through its ligament has
             % Y = 0.72; a defect open to the surface from the start 0.65

@@ -65,6 +65,7 @@ while numel(S.a) > 1
         S.ext(rep) = max(S.ext(m));
         if isfield(S, 'kf'), S.kf(rep) = max(S.kf(m)); end
         if isfield(S, 'sub0'), S.sub0(rep) = any(S.sub0(m)); end
+        if isfield(S, 'kt'), S.kt(rep) = Inf; end   % a linked crack is crack-like
         S.dK(rep) = max(S.dK(m));
         keep(m(m ~= rep)) = false;
     end

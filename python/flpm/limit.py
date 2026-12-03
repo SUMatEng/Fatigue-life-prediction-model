@@ -17,6 +17,8 @@ def _joint_sets(sets):
     for s in sets:
         if 'kfactor' not in s:
             s['kfactor'] = np.ones(len(s['size']))
+        if 'kt' not in s:
+            s['kt'] = np.full(len(s['size']), np.inf)
     M = dict(sets[0])
     for s in sets[1:]:
         for k in list(M.keys()):

@@ -73,6 +73,15 @@ function pop = poresFromXCT(pores, diameter, varargin)
 %                   pores (projected area / convex-hull area, normal to
 %                   the load), one value for the set; needs 'Irregular'
 %                                                    [] (unknown: 1.25)
+%     'HeightRatio' height of the pores along the load over their mean
+%                   diameter normal to the load (1 for a sphere), one
+%                   value for the set, e.g. the median of the
+%                   bounding-box ratio of the table. Smooth pores then
+%                   get the blunt-void factor on K
+%                   (flpm.internal.bluntKt, bluntFactor); ignored with
+%                   'Irregular'. It acts in the 'full' method and on the
+%                   scanned bar; the fast method keeps the sqrt(area)
+%                   rule, which is conservative     [] (no correction)
 %     'Name'        label                                       ['pores']
 %
 %   pop is an flpm.defectPopulation('volumetric', ...), or {ring, core},
@@ -109,6 +118,7 @@ ip.addParameter('Clustering', 'auto');
 ip.addParameter('CountCoV', 'auto');
 ip.addParameter('Irregular', false, @(x) isscalar(x) && (islogical(x) || isnumeric(x)));
 ip.addParameter('Solidity', [], @(x) isempty(x) || (isscalar(x) && x > 0 && x <= 1));
+ip.addParameter('HeightRatio', [], @(x) isempty(x) || (isscalar(x) && x >= 0));
 ip.addParameter('Name', 'pores');
 ip.parse(varargin{:});
 o = ip.Results;
@@ -207,6 +217,9 @@ args = [sizeArgs, {'Depth', depthDescriptor(D.depth(ex), bounds), 'DepthBounds',
     'CountPerArea', perArea, 'CountModel', 'poisson', 'CountCoV', cv, 'Name', name}];
 kf = 1; if o.Irregular, kf = flpm.internal.irregularFactor(o.Solidity); end
 args = [args, {'KFactor', kf}];
+kt = flpm.internal.bluntKt(o.HeightRatio);
+if o.Irregular, kt = Inf; end          % the blunt-void rule is for smooth voids
+args = [args, {'Kt', kt}];
 if ~isempty(clu), args = [args, {'Clustering', clu}]; end
 if ~isempty(D.asp), args = [args, {'Aspect', descriptor(max(D.asp(ex), 1))}]; end
 if ~isempty(D.tlt), args = [args, {'Tilt', descriptor(D.tlt(ex))}]; end
@@ -220,6 +233,7 @@ extra = {};
 if ~isempty(D.asp), extra = [extra, {'Aspect', max(D.asp(ex), 1)}]; end
 if ~isempty(D.tlt), extra = [extra, {'Tilt', D.tlt(ex)}]; end
 if kf ~= 1, extra = [extra, {'KFactor', kf}]; end
+if isfinite(kt), extra = [extra, {'Kt', kt}]; end
 pop.measured = B.fromCartesian(D.x(ex), D.y(ex), D.z(ex) - D.z0, D.a(ex), extra{:});
 end
 

@@ -80,7 +80,7 @@ def defect_population(type, Size=None, SizeOffset=0.0, Depth=None, Aspect=None, 
                       Count=None, CountPerLength=None, CountPerArea=None, CountModel='fixed',
                       CountCoV=0.0, Threshold=None, SizeBounds=(1e-6, np.inf), DepthBounds=(0.0, np.inf),
                       ShieldingFactor=1.12, ReleaseLength=np.inf, ValleyAspect=10.0, Clustering=None,
-                      Copula=None, Name=None):
+                      Copula=None, Name=None, Kt=np.inf):
     if type not in ('volumetric', 'surface'):
         raise ValueError('type must be volumetric or surface')
     if Size is None:
@@ -104,6 +104,9 @@ def defect_population(type, Size=None, SizeOffset=0.0, Depth=None, Aspect=None, 
     pop['threshold'] = Threshold
     pop['aspect'] = None
     pop['kFactor'] = float(KFactor)
+    if not (np.isscalar(Kt) and Kt >= 1):
+        raise ValueError('flpm:population:kt: Kt must be one value >= 1 (inf = crack-like).')
+    pop['kt'] = float(Kt)
     pop['tilt'] = None
     pop['clustering'] = None
     if Clustering is not None:
@@ -214,13 +217,16 @@ def _draw_one(pops, L, Lz, seed, k):
         if p.get('tilt') is not None:
             tlt = sample_descriptor(p['tilt'], n, (-np.inf, np.inf), rs)
         kf = p.get('kFactor') or 1.0
-        parts.append(np.column_stack([sz, dep, pos, ax, np.full(n, j), asp, tlt, shd, rel, np.full(n, kf)]))
-    M = np.vstack(parts) if parts else np.zeros((0, 10))
+        parts.append(np.column_stack([sz, dep, pos, ax, np.full(n, j), asp, tlt, shd, rel, np.full(n, kf),
+                                      np.full(n, p.get('kt') or np.inf)]))
+    M = np.vstack(parts) if parts else np.zeros((0, 11))
     out = dict(size=M[:, 0], depth=M[:, 1], position=M[:, 2], axial=M[:, 3], population=M[:, 4].astype(int))
     if np.any(M[:, 5] != 1):
         out['aspect'] = M[:, 5]; out['tilt'] = M[:, 6]
     if np.any(M[:, 9] != 1):
         out['kfactor'] = M[:, 9]
+    if np.any(np.isfinite(M[:, 10])):
+        out['kt'] = M[:, 10]
     if np.any(~np.isnan(M[:, 7])):
         out['shielding'] = M[:, 7]; out['release'] = M[:, 8]
     return out

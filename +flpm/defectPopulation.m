@@ -91,6 +91,7 @@ ip.addParameter('SizeOffset', 0, @(x) isscalar(x) && x >= 0);
 ip.addParameter('Depth', []);
 ip.addParameter('Aspect', []);
 ip.addParameter('KFactor', 1, @(x) isscalar(x) && isfinite(x) && x > 0);
+ip.addParameter('Kt', Inf, @(x) isscalar(x) && x >= 1);
 ip.addParameter('Tilt', []);
 ip.addParameter('Count', []);
 ip.addParameter('CountPerLength', []);
@@ -136,6 +137,7 @@ end
 pop.threshold = r.Threshold;
 pop.aspect = [];
 pop.kFactor = r.KFactor;
+pop.kt = r.Kt;
 pop.tilt = [];
 pop.clustering = [];
 if ~isempty(r.Clustering)

@@ -92,6 +92,7 @@ function s = growthOnset(defects, mat, opts)
 % U0 dK >= dKth,eff on the first increment, after the initial coalescence
 % (U0 = 1 for R >= 0, 1/(1 - R) for R < 0: the tensile part of the cycle).
 S = flpm.internal.prepareState(defects);
+S = flpm.internal.bluntStart(S, mat);
 D = Inf; fld = [];
 if isfield(opts, 'Body') && ~isempty(opts.Body)
     D = opts.Body.diameter * 1e-3;

@@ -16,7 +16,43 @@ _REALMIN = np.finfo(float).tiny
 def constants():
     """constants.m"""
     return dict(Yinternal=0.5, Ysurface=0.65, Ybreak=0.72, proximity=0.8,
-                rpFactor=1.0 / (6.0 * np.pi), Kirregular=1.25, KirregularDecay=0.3)
+                rpFactor=1.0 / (6.0 * np.pi), Kirregular=1.25, KirregularDecay=0.3,
+                bluntScale=0.385, bluntExponent=1.735)
+
+
+def blunt_kt(q=None):
+    """bluntKt.m: peak stress of a smooth void, Kt = 1 + 1.18 / q^0.965, q = height
+    along the load / mean diameter normal to the load (1 for a sphere). None or
+    NaN gives inf (crack-like, no correction)."""
+    if q is None:
+        return np.inf
+    q = np.asarray(q, float)
+    if np.any(q < 0):
+        raise ValueError('flpm:blunt:ratio: Height ratios must be >= 0.')
+    with np.errstate(divide='ignore'):
+        Kt = np.where(np.isnan(q), np.inf, 1 + 1.18 / q ** 0.965)
+    return float(Kt) if Kt.ndim == 0 else Kt
+
+
+def blunt_factor(e, Kt):
+    """bluntFactor.m: factor on K of a crack growing out of a smooth blunt void,
+    [1 + (es/e)^p]^(-1/(2p)), es = 0.385 / Kt^2, p = 1.735; 1 for Kt = inf."""
+    k = constants()
+    e = np.asarray(e, float); Kt = np.asarray(Kt, float) * np.ones(np.shape(e))
+    fin = np.isfinite(Kt)
+    es = np.where(fin, k['bluntScale'] / np.where(fin, Kt, 1.0) ** 2, 0.0)
+    f = (1 + (es / np.maximum(e, _REALMIN)) ** k['bluntExponent']) ** (-1 / (2 * k['bluntExponent']))
+    return np.where(fin, f, 1.0)
+
+
+def blunt_start(S, mat):
+    """bluntStart.m: intrinsic crack length over the equivalent radius of every void."""
+    if 'kt' not in S:
+        return S
+    k = constants()
+    a0e = (1 / np.pi) * (mat['dKth_eff'] / (k['Ysurface'] * mat['dSigma_e'])) ** 2
+    S['e0'] = a0e / (S['a0'] / np.sqrt(np.pi))
+    return S
 
 
 def irregular_factor(solidity=None):
@@ -175,6 +211,10 @@ def stress_intensity(S, D=np.inf):
             L = np.maximum(k['KirregularDecay'], 2 * (S['kf'] - 1.05))
             kf = 1 + (S['kf'] - 1) * np.maximum(1 - e / L, 0)
         Y = Y * kf
+    if 'kt' in S and np.any(np.isfinite(S['kt'])):
+        # smooth blunt voids: short crack in the notch field of the void
+        e0 = S['e0'] if 'e0' in S else 0.0
+        Y = Y * blunt_factor(np.maximum(S['a'] / S['a0'] - 1, 0) + e0, S['kt'])
     fw = np.ones(A.shape)
     if np.isfinite(D):
         x = np.minimum(np.maximum((z[sn] + h[sn]) / D, 1e-9), 0.9)
@@ -555,6 +595,8 @@ def coalesce(S):
                 S['kf'][rep] = np.max(S['kf'][m])
             if 'sub0' in S:
                 S['sub0'][rep] = np.any(S['sub0'][m])
+            if 'kt' in S:
+                S['kt'][rep] = np.inf       # a linked crack is crack-like
             S['dK'][rep] = np.max(S['dK'][m])
             keep[m[m != rep]] = False
         S = {k: (v[keep] if isinstance(v, np.ndarray) and v.shape == keep.shape else v) for k, v in S.items()}
